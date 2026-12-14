@@ -1,8 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Link, useSearchParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
+import GoogleButton from './components/GoogleButton';
+import Navbar from './components/Navbar';
+import PublicLanding from './PublicLanding';
 
 const Home = lazy(() => import('./Home'));
+const Register = lazy(() => import('./Register'));
 const Setup = lazy(() => import('./Setup'));
 const Detail = lazy(() => import('./Detail'));
 const Profile = lazy(() => import('./Profile'));
@@ -22,6 +26,18 @@ function DelayedLoading({ text = 'جارٍ التحميل...', delayMs = 250 }: 
 
   if (!visible) return null;
   return <div className="page center">{text}</div>;
+}
+
+function RootPage() {
+  const { user, profile, loading } = useAuth();
+  if (loading) return <DelayedLoading />;
+  if (!user) return <PublicLanding />;
+  if (!isProfileComplete(profile)) return <Navigate to="/setup" replace />;
+  return (
+    <Suspense fallback={<DelayedLoading />}>
+      <Home />
+    </Suspense>
+  );
 }
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -45,23 +61,54 @@ function SetupRoute() {
 }
 
 function Login() {
+  const [searchParams] = useSearchParams();
   const { user, profile, loading, checkingRedirect, signingIn, signInWithGoogle, authError } = useAuth();
 
   if (checkingRedirect) {
-    return <DelayedLoading text="جارٍ إكمال تسجيل الدخول..." delayMs={0} />;
-  }
-  if (!loading && user) {
-    return <Navigate to={isProfileComplete(profile) ? '/' : '/setup'} replace />;
+    return (
+      <div className="shell">
+        <Navbar />
+        <div className="page center">جارٍ إكمال تسجيل الدخول...</div>
+      </div>
+    );
   }
 
+  if (!loading && user) {
+    if (!isProfileComplete(profile)) return <Navigate to="/setup" replace />;
+    const qs = searchParams.toString();
+    return <Navigate to={qs ? `/?${qs}` : '/'} replace />;
+  }
+
+  const chosenCraft = searchParams.get('craft');
+  const chosenWilaya = searchParams.get('wilaya');
+
   return (
-    <div className="page center">
-      <h1>صنعة</h1>
-      <p>سجّل الدخول للمتابعة</p>
-      <button className="btn google" disabled={signingIn} onClick={() => signInWithGoogle()}>
-        {signingIn ? 'جارٍ تسجيل الدخول...' : 'المتابعة بحساب Google'}
-      </button>
-      {authError && <p className="error" style={{ color: '#c62828', maxWidth: 420 }}>{authError}</p>}
+    <div className="shell">
+      <Navbar />
+      <main className="auth-wrapper">
+        <div className="auth-card">
+          <span className="pill-badge">تسجيل الدخول</span>
+          <h1>أهلًا بعودتك إلى صنعة</h1>
+          <p className="muted">
+            {chosenCraft || chosenWilaya
+              ? `سجّل الدخول لعرض الحرفيين${chosenCraft ? ` (${chosenCraft})` : ''}${chosenWilaya ? ` في ولاية ${chosenWilaya}` : ''}`
+              : 'سجّل الدخول بحساب Google للوصول إلى الحرفيين وحسابك الشخصي'}
+          </p>
+
+          <GoogleButton
+            label="تسجيل الدخول بحساب Google"
+            loadingLabel="جارٍ تسجيل الدخول..."
+            disabled={signingIn}
+            onClick={() => signInWithGoogle()}
+          />
+
+          {authError && <p className="error">{authError}</p>}
+
+          <p className="auth-switch">
+            ليس لديك حساب؟ <Link to="/register">إنشاء حساب جديد</Link>
+          </p>
+        </div>
+      </main>
     </div>
   );
 }
@@ -71,11 +118,20 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
+          <Route path="/" element={<RootPage />} />
           <Route path="/login" element={<Login />} />
+          <Route
+            path="/register"
+            element={
+              <Suspense fallback={<DelayedLoading />}>
+                <Register />
+              </Suspense>
+            }
+          />
           <Route path="/setup" element={<SetupRoute />} />
-          <Route path="/" element={<Protected><Home /></Protected>} />
-          <Route path="/detail/:uid" element={<Protected><Detail /></Protected>} />
           <Route path="/profile" element={<Protected><Profile /></Protected>} />
+          <Route path="/profile/edit" element={<Protected><Setup isEdit /></Protected>} />
+          <Route path="/detail/:uid" element={<Protected><Detail /></Protected>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

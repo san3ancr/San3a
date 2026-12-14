@@ -10,9 +10,10 @@ import {
   type User,
 } from 'firebase/auth';
 import { auth } from './firebase';
-import type { UserProfile } from './types';
+import type { UserProfile, UserRole } from './types';
 
 const REDIRECT_PENDING_KEY = 'san3a_google_redirect_pending';
+const PENDING_ROLE_KEY = 'san3a_pending_role';
 const PROFILE_CACHE_PREFIX = 'san3a_profile_';
 const PROFILE_LOAD_TIMEOUT_MS = 4000;
 
@@ -23,9 +24,11 @@ interface AuthContextValue {
   checkingRedirect: boolean;
   signingIn: boolean;
   authError: string | null;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: (preferredRole?: UserRole) => Promise<void>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
+  getPendingRole: () => UserRole;
+  clearPendingRole: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -215,10 +218,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  async function signInWithGoogle() {
+  function getPendingRole(): UserRole {
+    try {
+      const val = sessionStorage.getItem(PENDING_ROLE_KEY);
+      return val === 'craftsman' ? 'craftsman' : 'customer';
+    } catch {
+      return 'customer';
+    }
+  }
+
+  function clearPendingRole() {
+    try {
+      sessionStorage.removeItem(PENDING_ROLE_KEY);
+    } catch {}
+  }
+
+  async function signInWithGoogle(preferredRole?: UserRole) {
     if (signingIn) return;
     setAuthError(null);
     setSigningIn(true);
+    if (preferredRole) {
+      try { sessionStorage.setItem(PENDING_ROLE_KEY, preferredRole); } catch {}
+    }
     const provider = createGoogleProvider();
 
     try {
@@ -249,6 +270,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   async function signOut() {
     setAuthError(null);
     profileSeqRef.current += 1;
+    clearPendingRole();
     if (user) writeCachedProfile(user.uid, null);
     await fbSignOut(auth);
     setUser(null);
@@ -271,6 +293,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signInWithGoogle,
         signOut,
         refreshProfile,
+        getPendingRole,
+        clearPendingRole,
       }}
     >
       {children}

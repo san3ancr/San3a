@@ -1,39 +1,89 @@
-import { useAuth } from './AuthContext';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { doc, updateDoc } from 'firebase/firestore';
+import { useAuth } from './AuthContext';
+import Navbar from './components/Navbar';
 import { db } from './firestore';
+import { formatWilayaLabel } from './types';
 
 export default function Profile() {
   const { profile, signOut, refreshProfile } = useAuth();
+  const [updating, setUpdating] = useState(false);
 
   async function toggleAvailability() {
-    if (!profile) return;
-    await updateDoc(doc(db, 'users', profile.uid), { available: !profile.available });
-    await refreshProfile();
+    if (!profile || updating) return;
+    setUpdating(true);
+    try {
+      await updateDoc(doc(db, 'users', profile.uid), { available: !profile.available });
+      await refreshProfile();
+    } finally {
+      setUpdating(false);
+    }
   }
 
-  if (!profile) return <div className="page">جارٍ التحميل...</div>;
+  if (!profile) return <div className="page center">جارٍ التحميل...</div>;
 
   return (
-    <div className="page">
-      <h1>حسابي</h1>
-      <div className="card profile">
-        <div className="avatar lg">{profile.name.trim().slice(0, 1)}</div>
-        <h2>{profile.name}</h2>
-        <p>{profile.role === 'craftsman' ? 'حساب حرفي' : 'حساب زبون'}</p>
-        {profile.role === 'craftsman' && (
-          <>
-            <p>الحرفة: {profile.craft}</p>
-            <p>المنطقة: {profile.region}</p>
-            <p>⭐ {profile.ratingCount ? (profile.ratingSum / profile.ratingCount).toFixed(1) : 'لا تقييمات'} ({profile.ratingCount})</p>
-            <button className="btn" onClick={toggleAvailability}>
-              {profile.available ? 'متاح (اضغط لإيقاف)' : 'مشغول (اضغط لتفعيل)'}
-            </button>
-          </>
-        )}
-        <p>الهاتف: {profile.phone}</p>
-        {profile.whatsapp && <p>واتساب: {profile.whatsapp}</p>}
-      </div>
-      <button className="btn danger" onClick={() => signOut()}>تسجيل الخروج</button>
+    <div className="shell">
+      <Navbar />
+      <main className="page">
+        <div className="profile-wrap">
+          <div className="card profile-card">
+            <div className="card-top">
+              <div className="avatar lg">{profile.name.trim().slice(0, 1) || 'ص'}</div>
+              <span className="role-tag">
+                {profile.role === 'craftsman' ? '🛠️ حساب صاحب صنعة' : '🔍 حساب زبون'}
+              </span>
+            </div>
+
+            <h2>{profile.name}</h2>
+
+            {profile.role === 'craftsman' && (
+              <div className="profile-details">
+                <p>
+                  <strong>الصنعة:</strong> {profile.craft}
+                </p>
+                <p>
+                  <strong>ولاية العمل:</strong> {formatWilayaLabel(profile.region)}
+                </p>
+                {profile.bio && (
+                  <p>
+                    <strong>نبذة:</strong> {profile.bio}
+                  </p>
+                )}
+                <p>
+                  <strong>التقييم:</strong> ⭐{' '}
+                  {profile.ratingCount ? (profile.ratingSum / profile.ratingCount).toFixed(1) : 'لا تقييمات'}{' '}
+                  ({profile.ratingCount})
+                </p>
+                <button type="button" className="btn ghost" disabled={updating} onClick={toggleAvailability}>
+                  {profile.available ? 'الحالة: متاح الآن (اضغط للإيقاف)' : 'الحالة: مشغول (اضغط للتفعيل)'}
+                </button>
+              </div>
+            )}
+
+            <div className="profile-details">
+              <p>
+                <strong>الهاتف:</strong> <span dir="ltr">{profile.phone}</span>
+              </p>
+              {profile.whatsapp && (
+                <p>
+                  <strong>واتساب:</strong> <span dir="ltr">{profile.whatsapp}</span>
+                </p>
+              )}
+            </div>
+
+            <div className="actions">
+              <Link to="/profile/edit" className="btn primary">
+                تعديل الملف الشخصي
+              </Link>
+              <button type="button" className="btn danger" onClick={() => signOut()}>
+                تسجيل الخروج
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
     </div>
   );
 }

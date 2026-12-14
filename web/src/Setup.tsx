@@ -1,32 +1,50 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from './AuthContext';
 import { doc, setDoc } from 'firebase/firestore';
+import { useAuth } from './AuthContext';
+import Navbar from './components/Navbar';
 import { db } from './firestore';
-import { CRAFTS, REGIONS } from './types';
+import { CRAFT_ITEMS, WILAYAS } from './types';
 import type { UserProfile, UserRole } from './types';
 
-export default function Setup() {
-  const { user, profile, refreshProfile, signOut } = useAuth();
+export default function Setup({ isEdit = false }: { isEdit?: boolean }) {
+  const { user, profile, refreshProfile, signOut, getPendingRole, clearPendingRole } = useAuth();
   const navigate = useNavigate();
-  const [role, setRole] = useState<UserRole>(profile?.role || 'customer');
+  const [role, setRole] = useState<UserRole>(profile?.role || getPendingRole());
   const [name, setName] = useState(profile?.name || user?.displayName || '');
   const [phone, setPhone] = useState(profile?.phone || user?.phoneNumber || '');
   const [whatsapp, setWhatsapp] = useState(profile?.whatsapp || '');
   const [craft, setCraft] = useState(profile?.craft || '');
-  const [region, setRegion] = useState(profile?.region || '');
+  const [wilaya, setWilaya] = useState(profile?.region || '');
+  const [bio, setBio] = useState(profile?.bio || '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function save() {
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
     if (!user) return;
-    if (!name.trim()) { setError('أدخل الاسم'); return; }
+    if (!name.trim()) {
+      setError('أدخل الاسم الكامل');
+      return;
+    }
     const authPhone = user.phoneNumber || '';
     const finalPhone = authPhone || phone;
-    if (!finalPhone.trim()) { setError('أدخل رقم الجوال'); return; }
-    if (role === 'craftsman' && !craft) { setError('اختر الحرفة'); return; }
-    if (role === 'craftsman' && !region) { setError('اختر منطقة العمل'); return; }
-    setSaving(true); setError(null);
+    if (!finalPhone.trim()) {
+      setError('أدخل رقم الهاتف');
+      return;
+    }
+    if (role === 'craftsman' && !craft) {
+      setError('اختر الصنعة أو المهنة');
+      return;
+    }
+    if (role === 'craftsman' && !wilaya) {
+      setError('اختر ولاية العمل');
+      return;
+    }
+
+    setSaving(true);
+    setError(null);
+
     const newProfile: UserProfile = {
       uid: user.uid,
       name: name.trim(),
@@ -34,20 +52,23 @@ export default function Setup() {
       whatsapp: (whatsapp || finalPhone).trim(),
       role,
       craft: role === 'craftsman' ? craft : '',
-      region: role === 'craftsman' ? region : '',
+      region: role === 'craftsman' ? wilaya : '',
       available: profile?.available ?? true,
       createdAt: profile?.createdAt || Date.now(),
       ratingSum: profile?.ratingSum || 0,
       ratingCount: profile?.ratingCount || 0,
       latitude: profile?.latitude || 0,
       longitude: profile?.longitude || 0,
+      bio: role === 'craftsman' ? bio.trim() : '',
     };
+
     try {
       await setDoc(doc(db, 'users', user.uid), newProfile, { merge: true });
+      clearPendingRole();
       await refreshProfile();
-      navigate('/', { replace: true });
-    } catch (e: any) {
-      setError(e?.message || 'تعذّر الحفظ');
+      navigate(isEdit ? '/profile' : '/', { replace: true });
+    } catch (err: any) {
+      setError(err?.message || 'تعذّر الحفظ، حاول مرة أخرى');
     } finally {
       setSaving(false);
     }
@@ -56,36 +77,125 @@ export default function Setup() {
   const showPhone = !user?.phoneNumber;
 
   return (
-    <div className="page">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h1>أكمل ملفك</h1>
-        <button className="link" onClick={() => signOut()}>تغيير الحساب</button>
-      </div>
-      <div className="form">
-        <div className="role-row">
-          <button type="button" className={role === 'craftsman' ? 'role active' : 'role'} onClick={() => setRole('craftsman')}>حرفي / مقدّم خدمة</button>
-          <button type="button" className={role === 'customer' ? 'role active' : 'role'} onClick={() => setRole('customer')}>زبون</button>
+    <div className="shell">
+      <Navbar />
+      <main className="page setup-page">
+        <div className="card setup-card">
+          <div className="setup-head">
+            <div>
+              <h1>{isEdit ? 'تعديل الملف الشخصي' : 'أكمل ملفك في صنعة'}</h1>
+              <p className="muted">
+                {role === 'craftsman'
+                  ? 'أدخل صنعتك وولاية عملك ليتمكن الزبائن من إيجادك والتواصل معك'
+                  : 'أدخل اسمك ورقم هاتفك للبدء في البحث عن الحرفيين'}
+              </p>
+            </div>
+            {isEdit ? (
+              <button type="button" className="btn subtle" onClick={() => navigate('/profile')}>
+                رجوع
+              </button>
+            ) : (
+              <button type="button" className="link" onClick={() => signOut()}>
+                تغيير الحساب
+              </button>
+            )}
+          </div>
+
+          <form className="form" onSubmit={save}>
+            <div className="role-row">
+              <button
+                type="button"
+                className={role === 'craftsman' ? 'role active' : 'role'}
+                onClick={() => setRole('craftsman')}
+              >
+                🛠️ صاحب صنعة / مهنة
+              </button>
+              <button
+                type="button"
+                className={role === 'customer' ? 'role active' : 'role'}
+                onClick={() => setRole('customer')}
+              >
+                🔍 زبون
+              </button>
+            </div>
+
+            <label className="field">
+              <span>الاسم الكامل</span>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="مثال: أحمد بن علي"
+              />
+            </label>
+
+            {showPhone && (
+              <label className="field">
+                <span>رقم الهاتف</span>
+                <input
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="مثال: 0550123456"
+                  dir="ltr"
+                />
+              </label>
+            )}
+
+            <label className="field">
+              <span>رقم الواتساب (اختياري)</span>
+              <input
+                value={whatsapp}
+                onChange={(e) => setWhatsapp(e.target.value)}
+                placeholder="يُستخدم رقم الهاتف تلقائيًا إذا تُرك فارغًا"
+                dir="ltr"
+              />
+            </label>
+
+            {role === 'craftsman' && (
+              <>
+                <label className="field">
+                  <span>الصنعة / المهنة</span>
+                  <select value={craft} onChange={(e) => setCraft(e.target.value)}>
+                    <option value="">اختر الصنعة</option>
+                    {CRAFT_ITEMS.map((c) => (
+                      <option key={c.name} value={c.name}>
+                        {c.icon} {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="field">
+                  <span>ولاية العمل</span>
+                  <select value={wilaya} onChange={(e) => setWilaya(e.target.value)}>
+                    <option value="">اختر الولاية (01 - 58)</option>
+                    {WILAYAS.map((w) => (
+                      <option key={w.code} value={w.name}>
+                        {w.code} - {w.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="field">
+                  <span>نبذة مختصرة عن خدماتك وخبرتك (اختياري)</span>
+                  <textarea
+                    rows={3}
+                    maxLength={220}
+                    value={bio}
+                    onChange={(e) => setBio(e.target.value)}
+                    placeholder="مثال: خبرة 8 سنوات في صيانة الكهرباء المنزلية والتجارية مع ضمان العمل..."
+                  />
+                </label>
+              </>
+            )}
+
+            {error && <p className="error">{error}</p>}
+            <button type="submit" className="btn primary" disabled={saving}>
+              {saving ? 'جارٍ الحفظ...' : isEdit ? 'حفظ التعديلات' : 'حفظ ومتابعة'}
+            </button>
+          </form>
         </div>
-        {showPhone && (
-          <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="رقم الجوال" />
-        )}
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="الاسم" />
-        <input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="رقم الواتساب (اختياري)" />
-        {role === 'craftsman' && (
-          <>
-            <select value={craft} onChange={(e) => setCraft(e.target.value)}>
-              <option value="">اختر الحرفة</option>
-              {CRAFTS.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-            <select value={region} onChange={(e) => setRegion(e.target.value)}>
-              <option value="">اختر منطقة العمل</option>
-              {REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
-          </>
-        )}
-        {error && <p className="error">{error}</p>}
-        <button className="btn primary" disabled={saving} onClick={save}>{saving ? 'جارٍ الحفظ...' : 'حفظ ومتابعة'}</button>
-      </div>
+      </main>
     </div>
   );
 }
