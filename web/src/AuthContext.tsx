@@ -14,6 +14,7 @@ import type { UserProfile, UserRole } from './types';
 
 const REDIRECT_PENDING_KEY = 'san3a_google_redirect_pending';
 const PENDING_ROLE_KEY = 'san3a_pending_role';
+const SESSION_HINT_KEY = 'san3a_signed_in';
 const PROFILE_CACHE_PREFIX = 'san3a_profile_';
 const PROFILE_LOAD_TIMEOUT_MS = 4000;
 
@@ -21,6 +22,7 @@ interface AuthContextValue {
   user: User | null;
   profile: UserProfile | null;
   loading: boolean;
+  hasSessionHint: boolean;
   checkingRedirect: boolean;
   signingIn: boolean;
   authError: string | null;
@@ -101,9 +103,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hasSessionHint, setHasSessionHint] = useState(() => {
+    try {
+      return localStorage.getItem(SESSION_HINT_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [checkingRedirect, setCheckingRedirect] = useState(() => {
     try {
-      return sessionStorage.getItem(REDIRECT_PENDING_KEY) === '1';
+      if (sessionStorage.getItem(REDIRECT_PENDING_KEY) !== '1') return false;
+      const ref = document.referrer || '';
+      return ref.includes('firebaseapp.com') || ref.includes('accounts.google.');
     } catch {
       return false;
     }
@@ -166,8 +177,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     mountedRef.current = true;
 
     let wasPendingRedirect = false;
+    let cameFromAuthOrigin = false;
     try {
       wasPendingRedirect = sessionStorage.getItem(REDIRECT_PENDING_KEY) === '1';
+      const ref = document.referrer || '';
+      cameFromAuthOrigin = ref.includes('firebaseapp.com') || ref.includes('accounts.google.');
     } catch {
       wasPendingRedirect = false;
     }
@@ -179,9 +193,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (!mountedRef.current) return;
           try { sessionStorage.removeItem(REDIRECT_PENDING_KEY); } catch {}
           if (result?.user) {
+            try { localStorage.setItem(SESSION_HINT_KEY, '1'); } catch {}
+            setHasSessionHint(true);
             setUser(result.user);
             await loadProfile(result.user, { blockLoading: true });
-          } else if (!auth.currentUser) {
+          } else if (cameFromAuthOrigin && !auth.currentUser) {
             setAuthError(
               'تعذّر إكمال تسجيل الدخول عبر إعادة التوجيه (قد يحظر المتصفح النوافذ المنبثقة أو ملفات الارتباط الخارجية). يرجى السماح بالنوافذ المنبثقة لهذا الموقع ثم المحاولة مجددًا.'
             );
@@ -201,9 +217,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsub = onAuthStateChanged(auth, async (u) => {
       if (!mountedRef.current) return;
       if (u) {
+        try { localStorage.setItem(SESSION_HINT_KEY, '1'); } catch {}
+        setHasSessionHint(true);
         setUser(u);
         await loadProfile(u, { markAuthReady: true });
       } else {
+        try { localStorage.removeItem(SESSION_HINT_KEY); } catch {}
+        setHasSessionHint(false);
         profileSeqRef.current += 1;
         setUser(null);
         setProfile(null);
@@ -271,6 +291,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthError(null);
     profileSeqRef.current += 1;
     clearPendingRole();
+    try { localStorage.removeItem(SESSION_HINT_KEY); } catch {}
+    setHasSessionHint(false);
     if (user) writeCachedProfile(user.uid, null);
     await fbSignOut(auth);
     setUser(null);
@@ -287,6 +309,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         profile,
         loading,
+        hasSessionHint,
         checkingRedirect,
         signingIn,
         authError,

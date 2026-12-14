@@ -29,8 +29,10 @@ function DelayedLoading({ text = 'جارٍ التحميل...', delayMs = 250 }: 
 }
 
 function RootPage() {
-  const { user, profile, loading } = useAuth();
-  if (loading) return <DelayedLoading />;
+  const { user, profile, loading, hasSessionHint } = useAuth();
+  if (loading) {
+    return hasSessionHint ? <DelayedLoading /> : <PublicLanding />;
+  }
   if (!user) return <PublicLanding />;
   if (!isProfileComplete(profile)) return <Navigate to="/setup" replace />;
   return (
