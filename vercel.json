@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "cd web && npm ci && npm run build",
+  "buildCommand": "cd web && npm install && npm run build",
   "outputDirectory": "web/dist",
   "rewrites": [
     { "source": "/__/auth/(.*)", "destination": "https://san3a-98fdb.firebaseapp.com/__/auth/$1" },
