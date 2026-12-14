@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
-import { db } from './firebase';
+import { db } from './firestore';
 import type { UserProfile } from './types';
 import { CRAFTS, REGIONS } from './types';
 

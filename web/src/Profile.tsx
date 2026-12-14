@@ -1,6 +1,6 @@
 import { useAuth } from './AuthContext';
 import { doc, updateDoc } from 'firebase/firestore';
-import { db } from './firebase';
+import { db } from './firestore';
 
 export default function Profile() {
   const { profile, signOut, refreshProfile } = useAuth();

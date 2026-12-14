@@ -1,35 +1,56 @@
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './AuthContext';
-import Home from './Home';
-import Setup from './Setup';
-import Detail from './Detail';
-import Profile from './Profile';
+
+const Home = lazy(() => import('./Home'));
+const Setup = lazy(() => import('./Setup'));
+const Detail = lazy(() => import('./Detail'));
+const Profile = lazy(() => import('./Profile'));
 
 function isProfileComplete(profile: ReturnType<typeof useAuth>['profile']) {
   return Boolean(profile && profile.name.trim() && profile.phone.trim());
 }
 
+function DelayedLoading({ text = 'جارٍ التحميل...', delayMs = 250 }: { text?: string; delayMs?: number }) {
+  const [visible, setVisible] = useState(delayMs === 0);
+
+  useEffect(() => {
+    if (delayMs === 0) return;
+    const id = window.setTimeout(() => setVisible(true), delayMs);
+    return () => window.clearTimeout(id);
+  }, [delayMs]);
+
+  if (!visible) return null;
+  return <div className="page center">{text}</div>;
+}
+
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, profile, loading } = useAuth();
-  if (loading) return <div className="page center">جارٍ التحميل...</div>;
+  if (loading) return <DelayedLoading />;
   if (!user) return <Navigate to="/login" replace />;
   if (!isProfileComplete(profile)) return <Navigate to="/setup" replace />;
-  return <>{children}</>;
+  return <Suspense fallback={<DelayedLoading />}>{children}</Suspense>;
 }
 
 function SetupRoute() {
   const { user, profile, loading } = useAuth();
-  if (loading) return <div className="page center">جارٍ التحميل...</div>;
+  if (loading) return <DelayedLoading />;
   if (!user) return <Navigate to="/login" replace />;
   if (isProfileComplete(profile)) return <Navigate to="/" replace />;
-  return <Setup />;
+  return (
+    <Suspense fallback={<DelayedLoading />}>
+      <Setup />
+    </Suspense>
+  );
 }
 
 function Login() {
-  const { user, profile, loading, signingIn, signInWithGoogle, authError } = useAuth();
+  const { user, profile, loading, checkingRedirect, signingIn, signInWithGoogle, authError } = useAuth();
 
-  if (loading) return <div className="page center">جارٍ التحقق من الجلسة...</div>;
-  if (user) {
+  if (checkingRedirect) {
+    return <DelayedLoading text="جارٍ إكمال تسجيل الدخول..." delayMs={0} />;
+  }
+  if (!loading && user) {
     return <Navigate to={isProfileComplete(profile) ? '/' : '/setup'} replace />;
   }
 

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { doc, setDoc } from 'firebase/firestore';
-import { db } from './firebase';
+import { db } from './firestore';
 import { CRAFTS, REGIONS } from './types';
 import type { UserProfile, UserRole } from './types';
 

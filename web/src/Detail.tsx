@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { doc, collection, query, orderBy, onSnapshot, addDoc, updateDoc } from 'firebase/firestore';
-import { db } from './firebase';
+import { db } from './firestore';
 import { useAuth } from './AuthContext';
 import type { UserProfile, Review } from './types';
 

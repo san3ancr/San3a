@@ -1,23 +1,26 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
+  browserPopupRedirectResolver,
+  getRedirectResult,
+  GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
   signInWithRedirect,
-  getRedirectResult,
-  GoogleAuthProvider,
   signOut as fbSignOut,
   type User,
 } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
-import { auth, db } from './firebase';
+import { auth } from './firebase';
 import type { UserProfile } from './types';
 
 const REDIRECT_PENDING_KEY = 'san3a_google_redirect_pending';
+const PROFILE_CACHE_PREFIX = 'san3a_profile_';
+const PROFILE_LOAD_TIMEOUT_MS = 4000;
 
 interface AuthContextValue {
   user: User | null;
   profile: UserProfile | null;
   loading: boolean;
+  checkingRedirect: boolean;
   signingIn: boolean;
   authError: string | null;
   signInWithGoogle: () => Promise<void>;
@@ -26,6 +29,25 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+function readCachedProfile(uid: string): UserProfile | null {
+  try {
+    const raw = localStorage.getItem(`${PROFILE_CACHE_PREFIX}${uid}`);
+    return raw ? (JSON.parse(raw) as UserProfile) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedProfile(uid: string, profile: UserProfile | null) {
+  try {
+    const key = `${PROFILE_CACHE_PREFIX}${uid}`;
+    if (profile) localStorage.setItem(key, JSON.stringify(profile));
+    else localStorage.removeItem(key);
+  } catch {
+    // Ignore storage quota or private-mode errors.
+  }
+}
 
 function mapAuthError(err: unknown): string {
   const code = (err as { code?: string } | null)?.code || '';
@@ -58,30 +80,36 @@ function createGoogleProvider() {
   return provider;
 }
 
-function prewarmPopupResolver() {
-  try {
-    const internal = auth as unknown as {
-      _popupRedirectResolver?: {
-        _initialize?: (a: typeof auth) => Promise<unknown>;
-        _originValidation?: (a: typeof auth) => Promise<unknown>;
-      };
-    };
-    internal._popupRedirectResolver?._initialize?.(auth).catch(() => {});
-    internal._popupRedirectResolver?._originValidation?.(auth).catch(() => {});
-  } catch {
-    // Best-effort warmup only; ignore internal SDK shape differences.
-  }
+async function fetchProfileFromFirestore(uid: string): Promise<UserProfile | null> {
+  const [{ doc, getDoc }, { db }] = await Promise.all([
+    import('firebase/firestore'),
+    import('./firestore'),
+  ]);
+  const snap = await Promise.race([
+    getDoc(doc(db, 'users', uid)),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('profile-timeout')), PROFILE_LOAD_TIMEOUT_MS)
+    ),
+  ]);
+  return snap.exists() ? (snap.data() as UserProfile) : null;
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [checkingRedirect, setCheckingRedirect] = useState(() => {
+    try {
+      return sessionStorage.getItem(REDIRECT_PENDING_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const profileSeqRef = useRef(0);
   const pendingLoadsRef = useRef(0);
-  const initFlagsRef = useRef({ authState: false, redirect: false });
+  const initFlagsRef = useRef({ authState: false, redirect: !checkingRedirect });
   const mountedRef = useRef(true);
 
   function syncLoadingState() {
@@ -95,73 +123,90 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  async function loadProfile(u: User) {
+  async function loadProfile(u: User, options?: { blockLoading?: boolean; markAuthReady?: boolean }) {
     const seq = ++profileSeqRef.current;
-    pendingLoadsRef.current += 1;
-    setLoading(true);
+    const cached = readCachedProfile(u.uid);
+    const shouldBlock = options?.blockLoading ?? !cached;
+
+    if (cached && mountedRef.current) {
+      setProfile(cached);
+    }
+
+    if (shouldBlock) {
+      pendingLoadsRef.current += 1;
+      setLoading(true);
+    }
+
+    if (options?.markAuthReady) {
+      initFlagsRef.current.authState = true;
+      syncLoadingState();
+    }
+
     try {
-      const snap = await getDoc(doc(db, 'users', u.uid));
+      const fresh = await fetchProfileFromFirestore(u.uid);
       if (!mountedRef.current || seq !== profileSeqRef.current) return;
-      setProfile(snap.exists() ? (snap.data() as UserProfile) : null);
+      setProfile(fresh);
+      writeCachedProfile(u.uid, fresh);
     } catch (e) {
       if (!mountedRef.current || seq !== profileSeqRef.current) return;
       console.error('loadProfile error', e);
-      setProfile(null);
+      if (!cached) setProfile(null);
     } finally {
-      pendingLoadsRef.current = Math.max(0, pendingLoadsRef.current - 1);
+      if (shouldBlock) {
+        pendingLoadsRef.current = Math.max(0, pendingLoadsRef.current - 1);
+      }
       syncLoadingState();
     }
   }
 
   useEffect(() => {
     mountedRef.current = true;
-    prewarmPopupResolver();
 
-    (async () => {
-      let wasPendingRedirect = false;
-      try {
-        wasPendingRedirect = sessionStorage.getItem(REDIRECT_PENDING_KEY) === '1';
-      } catch {
-        wasPendingRedirect = false;
-      }
+    let wasPendingRedirect = false;
+    try {
+      wasPendingRedirect = sessionStorage.getItem(REDIRECT_PENDING_KEY) === '1';
+    } catch {
+      wasPendingRedirect = false;
+    }
 
-      try {
-        const result = await getRedirectResult(auth);
-        if (!mountedRef.current) return;
-        if (result?.user) {
+    if (wasPendingRedirect) {
+      (async () => {
+        try {
+          const result = await getRedirectResult(auth, browserPopupRedirectResolver);
+          if (!mountedRef.current) return;
           try { sessionStorage.removeItem(REDIRECT_PENDING_KEY); } catch {}
-          setUser(result.user);
-          await loadProfile(result.user);
-        } else if (wasPendingRedirect) {
-          try { sessionStorage.removeItem(REDIRECT_PENDING_KEY); } catch {}
-          if (!auth.currentUser) {
+          if (result?.user) {
+            setUser(result.user);
+            await loadProfile(result.user, { blockLoading: true });
+          } else if (!auth.currentUser) {
             setAuthError(
               'تعذّر إكمال تسجيل الدخول عبر إعادة التوجيه (قد يحظر المتصفح النوافذ المنبثقة أو ملفات الارتباط الخارجية). يرجى السماح بالنوافذ المنبثقة لهذا الموقع ثم المحاولة مجددًا.'
             );
           }
+        } catch (e) {
+          try { sessionStorage.removeItem(REDIRECT_PENDING_KEY); } catch {}
+          console.error('getRedirectResult error', e);
+          if (mountedRef.current) setAuthError(mapAuthError(e));
+        } finally {
+          if (mountedRef.current) setCheckingRedirect(false);
+          initFlagsRef.current.redirect = true;
+          syncLoadingState();
         }
-      } catch (e) {
-        try { sessionStorage.removeItem(REDIRECT_PENDING_KEY); } catch {}
-        console.error('getRedirectResult error', e);
-        if (mountedRef.current) setAuthError(mapAuthError(e));
-      } finally {
-        initFlagsRef.current.redirect = true;
-        syncLoadingState();
-      }
-    })();
+      })();
+    }
 
     const unsub = onAuthStateChanged(auth, async (u) => {
       if (!mountedRef.current) return;
       if (u) {
         setUser(u);
-        await loadProfile(u);
+        await loadProfile(u, { markAuthReady: true });
       } else {
         profileSeqRef.current += 1;
         setUser(null);
         setProfile(null);
+        initFlagsRef.current.authState = true;
+        syncLoadingState();
       }
-      initFlagsRef.current.authState = true;
-      syncLoadingState();
     });
 
     return () => {
@@ -177,15 +222,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const provider = createGoogleProvider();
 
     try {
-      const result = await signInWithPopup(auth, provider);
+      const result = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
       setUser(result.user);
-      await loadProfile(result.user);
+      await loadProfile(result.user, { blockLoading: true });
     } catch (e) {
       const code = (e as { code?: string } | null)?.code || '';
       if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
         try {
           try { sessionStorage.setItem(REDIRECT_PENDING_KEY, '1'); } catch {}
-          await signInWithRedirect(auth, provider);
+          await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
           return;
         } catch (redirectErr) {
           try { sessionStorage.removeItem(REDIRECT_PENDING_KEY); } catch {}
@@ -204,18 +249,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   async function signOut() {
     setAuthError(null);
     profileSeqRef.current += 1;
+    if (user) writeCachedProfile(user.uid, null);
     await fbSignOut(auth);
     setUser(null);
     setProfile(null);
   }
 
   async function refreshProfile() {
-    if (user) await loadProfile(user);
+    if (user) await loadProfile(user, { blockLoading: true });
   }
 
   return (
     <AuthContext.Provider
-      value={{ user, profile, loading, signingIn, authError, signInWithGoogle, signOut, refreshProfile }}
+      value={{
+        user,
+        profile,
+        loading,
+        checkingRedirect,
+        signingIn,
+        authError,
+        signInWithGoogle,
+        signOut,
+        refreshProfile,
+      }}
     >
       {children}
     </AuthContext.Provider>
