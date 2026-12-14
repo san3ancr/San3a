@@ -7,11 +7,11 @@ import { CRAFTS, REGIONS } from './types';
 import type { UserProfile, UserRole } from './types';
 
 export default function Setup() {
-  const { user, profile, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile, signOut } = useAuth();
   const navigate = useNavigate();
   const [role, setRole] = useState<UserRole>(profile?.role || 'customer');
-  const [name, setName] = useState(profile?.name || '');
-  const [phone, setPhone] = useState(profile?.phone || '');
+  const [name, setName] = useState(profile?.name || user?.displayName || '');
+  const [phone, setPhone] = useState(profile?.phone || user?.phoneNumber || '');
   const [whatsapp, setWhatsapp] = useState(profile?.whatsapp || '');
   const [craft, setCraft] = useState(profile?.craft || '');
   const [region, setRegion] = useState(profile?.region || '');
@@ -35,7 +35,7 @@ export default function Setup() {
       role,
       craft: role === 'craftsman' ? craft : '',
       region: role === 'craftsman' ? region : '',
-      available: true,
+      available: profile?.available ?? true,
       createdAt: profile?.createdAt || Date.now(),
       ratingSum: profile?.ratingSum || 0,
       ratingCount: profile?.ratingCount || 0,
@@ -43,9 +43,9 @@ export default function Setup() {
       longitude: profile?.longitude || 0,
     };
     try {
-      await setDoc(doc(db, 'users', user.uid), newProfile);
+      await setDoc(doc(db, 'users', user.uid), newProfile, { merge: true });
       await refreshProfile();
-      navigate('/');
+      navigate('/', { replace: true });
     } catch (e: any) {
       setError(e?.message || 'تعذّر الحفظ');
     } finally {
@@ -57,11 +57,14 @@ export default function Setup() {
 
   return (
     <div className="page">
-      <h1>أكمل ملفك</h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h1>أكمل ملفك</h1>
+        <button className="link" onClick={() => signOut()}>تغيير الحساب</button>
+      </div>
       <div className="form">
         <div className="role-row">
-          <button className={role === 'craftsman' ? 'role active' : 'role'} onClick={() => setRole('craftsman')}>حرفي / مقدّم خدمة</button>
-          <button className={role === 'customer' ? 'role active' : 'role'} onClick={() => setRole('customer')}>زبون</button>
+          <button type="button" className={role === 'craftsman' ? 'role active' : 'role'} onClick={() => setRole('craftsman')}>حرفي / مقدّم خدمة</button>
+          <button type="button" className={role === 'customer' ? 'role active' : 'role'} onClick={() => setRole('customer')}>زبون</button>
         </div>
         {showPhone && (
           <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="رقم الجوال" />

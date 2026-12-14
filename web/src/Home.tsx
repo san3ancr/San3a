@@ -9,16 +9,26 @@ export default function Home() {
   const navigate = useNavigate();
   const [items, setItems] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [craft, setCraft] = useState<string | null>(null);
   const [region, setRegion] = useState<string | null>(null);
 
   useEffect(() => {
     const qy = query(collection(db, 'users'), where('role', '==', 'craftsman'));
-    const unsub = onSnapshot(qy, (snap) => {
-      setItems(snap.docs.map((d) => d.data() as UserProfile));
-      setLoading(false);
-    });
+    const unsub = onSnapshot(
+      qy,
+      (snap) => {
+        setItems(snap.docs.map((d) => d.data() as UserProfile));
+        setError(null);
+        setLoading(false);
+      },
+      (err) => {
+        console.error('Home craftsmen snapshot error', err);
+        setError('تعذّر تحميل قائمة الحرفيين. تحقق من الاتصال أو صلاحيات Firestore.');
+        setLoading(false);
+      }
+    );
     return () => unsub();
   }, []);
 
@@ -56,7 +66,7 @@ export default function Home() {
           {REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
         </select>
       </div>
-      {loading ? <p>جارٍ التحميل...</p> : (
+      {loading ? <p>جارٍ التحميل...</p> : error ? <p className="error">{error}</p> : (
         <div className="grid">
           {filtered.map((p) => (
             <div key={p.uid} className="card" onClick={() => navigate(`/detail/${p.uid}`)} style={{ cursor: 'pointer' }}>
@@ -67,9 +77,9 @@ export default function Home() {
                 <p className="rating">⭐ {p.ratingCount ? (p.ratingSum / p.ratingCount).toFixed(1) : 'لا تقييمات'} ({p.ratingCount})</p>
                 <span className={p.available ? 'badge ok' : 'badge busy'}>{p.available ? 'متاح' : 'مشغول'}</span>
               </div>
-              <div className="actions">
+              <div className="actions" onClick={(e) => e.stopPropagation()}>
                 <a href={`tel:${p.phone}`} className="btn call">اتصال</a>
-                <a href={`https://wa.me/${p.whatsapp || p.phone}`.replace(/[^0-9]/g, '')} target="_blank" rel="noreferrer" className="btn wa">واتساب</a>
+                <a href={`https://wa.me/${(p.whatsapp || p.phone).replace(/[^0-9]/g, '')}`} target="_blank" rel="noreferrer" className="btn wa">واتساب</a>
               </div>
             </div>
           ))}

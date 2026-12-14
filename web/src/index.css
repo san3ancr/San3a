@@ -16,7 +16,17 @@ body { margin:0; font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--
 .badge.ok { background: #E3F2EF; color: var(--green); }
 .badge.busy { background: #eee; color: var(--muted); }
 .actions { display: flex; gap: 8px; margin-top: 12px; }
-.btn { padding: 8px 14px; border-radius: 8px; text-decoration: none; font-weight: 600; text-align: center; }
+.btn { padding: 8px 14px; border-radius: 8px; text-decoration: none; font-weight: 600; text-align: center; cursor: pointer; border: none; font-size: 14px; }
+.btn:disabled { opacity: .6; cursor: not-allowed; }
 .btn.call { background: var(--green); color: #fff; }
 .btn.wa { background: #25D366; color: #fff; }
-.btn.google { background: #fff; border: 1px solid #ddd; color: var(--text); }
+.btn.google { background: #fff; border: 1px solid #ddd; color: var(--text); padding: 10px 18px; }
+.btn.primary { background: var(--green); color: #fff; padding: 10px 18px; }
+.btn.danger { background: #c62828; color: #fff; margin-top: 12px; }
+.link { background: none; border: none; color: var(--green); cursor: pointer; font-weight: 600; font-size: 14px; }
+.form { display: flex; flex-direction: column; gap: 12px; max-width: 460px; margin-top: 16px; }
+.form input, .form select { padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
+.role-row { display: flex; gap: 8px; }
+.role { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 8px; background: #fff; cursor: pointer; font-weight: 600; }
+.role.active { background: #E3F2EF; border-color: var(--green); color: var(--green); }
+.error { color: #c62828; margin: 4px 0; font-size: 14px; }

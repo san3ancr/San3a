@@ -17,13 +17,25 @@ export default function Detail() {
 
   useEffect(() => {
     if (!uid) return;
-    const unsubP = onSnapshot(doc(db, 'users', uid), (snap) => {
-      if (snap.exists()) setP(snap.data() as UserProfile);
-    });
+    const unsubP = onSnapshot(
+      doc(db, 'users', uid),
+      (snap) => {
+        if (snap.exists()) setP(snap.data() as UserProfile);
+      },
+      (err) => {
+        console.error('Detail profile snapshot error', err);
+      }
+    );
     const q = query(collection(db, 'users', uid, 'reviews'), orderBy('createdAt', 'desc'));
-    const unsubR = onSnapshot(q, (snap) => {
-      setReviews(snap.docs.map((d) => d.data() as Review));
-    });
+    const unsubR = onSnapshot(
+      q,
+      (snap) => {
+        setReviews(snap.docs.map((d) => d.data() as Review));
+      },
+      (err) => {
+        console.error('Detail reviews snapshot error', err);
+      }
+    );
     return () => { unsubP(); unsubR(); };
   }, [uid]);
 
