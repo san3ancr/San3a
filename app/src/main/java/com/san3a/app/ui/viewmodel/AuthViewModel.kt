@@ -1,4 +1,4 @@
-package com.san3a.app.ui.viewmodel
+﻿package com.san3a.app.ui.viewmodel
 
 import android.app.Activity
 import androidx.lifecycle.ViewModel
@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 enum class AuthStep { PHONE, CODE }
 
@@ -57,7 +58,7 @@ class AuthViewModel : ViewModel() {
     fun signInWithGoogle(activity: Activity) {
         val webClientId = resolveWebClientId(activity)
         if (webClientId.isBlank()) {
-            _error.value = "لم يتم ضبط معرّف عميل Google (GOOGLE_WEB_CLIENT_ID). راجع دليل النشر."
+            _error.value = "معرّف Google Web Client غير مضبوط (GOOGLE_WEB_CLIENT_ID)."
             return
         }
         _busy.value = true
@@ -65,15 +66,11 @@ class AuthViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 val idToken = GoogleSignInHelper(activity).getIdToken(webClientId)
-                repo.signInWithGoogleIdToken(idToken).addOnCompleteListener { task ->
-                    _busy.value = false
-                    if (!task.isSuccessful) {
-                        _error.value = task.exception?.localizedMessage ?: "فشل الدخول بحساب Google"
-                    }
-                }
+                repo.signInWithGoogleIdToken(idToken).await()
             } catch (e: Exception) {
+                _error.value = e.localizedMessage ?: "فشل تسجيل الدخول عبر Google"
+            } finally {
                 _busy.value = false
-                _error.value = e.localizedMessage ?: "تعذّر الدخول بحساب Google"
             }
         }
     }
@@ -95,51 +92,63 @@ class AuthViewModel : ViewModel() {
     fun sendCode(activity: Activity) {
         val number = _phone.value.trim()
         if (number.length < 10) {
-            _error.value = "أدخل رقم هاتف صحيح مع رمز الدولة، مثال: +9665xxxxxxxx"
+            _error.value = "أدخل رقم هاتف صحيح بصيغة دولية مثل: +9665xxxxxxxx"
             return
         }
         _busy.value = true
         _error.value = null
         _code.value = ""
         verificationId = null
-        repo.startVerification(activity, number, object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
-            override fun onVerificationCompleted(credential: PhoneAuthCredential) {
-                repo.signInWithCredential(credential).addOnCompleteListener { task ->
-                    _busy.value = false
-                    if (!task.isSuccessful) {
-                        _error.value = task.exception?.localizedMessage ?: "فشل الدخول التلقائي"
+        try {
+            repo.startVerification(activity, number, object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+                override fun onVerificationCompleted(credential: PhoneAuthCredential) {
+                    viewModelScope.launch {
+                        try {
+                            repo.signInWithCredential(credential).await()
+                        } catch (e: Exception) {
+                            _error.value = e.localizedMessage ?: "فشل التحقق التلقائي"
+                        } finally {
+                            _busy.value = false
+                        }
                     }
                 }
-            }
 
-            override fun onVerificationFailed(e: FirebaseException) {
-                _busy.value = false
-                _error.value = e.localizedMessage ?: "تعذّر إرسال رمز التحقق"
-            }
+                override fun onVerificationFailed(e: FirebaseException) {
+                    _busy.value = false
+                    _error.value = e.localizedMessage ?: "تعذر إرسال رمز التحقق"
+                }
 
-            override fun onCodeSent(id: String, token: PhoneAuthProvider.ForceResendingToken) {
-                _busy.value = false
-                verificationId = id
-                _step.value = AuthStep.CODE
-            }
-        })
+                override fun onCodeSent(id: String, token: PhoneAuthProvider.ForceResendingToken) {
+                    _busy.value = false
+                    verificationId = id
+                    _step.value = AuthStep.CODE
+                }
+            })
+        } catch (e: Exception) {
+            _busy.value = false
+            _error.value = e.localizedMessage ?: "تعذر بدء التحقق من رقم الهاتف"
+        }
     }
 
     fun verifyCode() {
         val id = verificationId
         if (id == null) {
-            _error.value = "انتهت صلاحية الرمز، أعد الإرسال"
+            _error.value = "لم يتم إرسال رمز بعد. أعد المحاولة."
             return
         }
         if (_code.value.length < 6) {
-            _error.value = "أدخل الرمز المكوّن من ٦ أرقام"
+            _error.value = "أدخل رمز التحقق المكون من 6 أرقام"
             return
         }
         _busy.value = true
-        repo.signInWithCode(id, _code.value.trim()).addOnCompleteListener { task ->
-            _busy.value = false
-            if (!task.isSuccessful) {
-                _error.value = task.exception?.localizedMessage ?: "الرمز غير صحيح"
+        _error.value = null
+        viewModelScope.launch {
+            try {
+                repo.signInWithCode(id, _code.value.trim()).await()
+            } catch (e: Exception) {
+                _error.value = e.localizedMessage ?: "رمز التحقق غير صحيح"
+            } finally {
+                _busy.value = false
             }
         }
     }

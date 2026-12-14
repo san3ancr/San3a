@@ -1,4 +1,4 @@
-package com.san3a.app.notifications
+﻿package com.san3a.app.notifications
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -18,19 +19,29 @@ class San3aMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid
-        if (uid != null) {
-            runCatching {
+        if (uid == null) {
+            savePendingToken(token)
+            return
+        }
+
+        val uploaded = runCatching {
+            Tasks.await(
                 FirebaseFirestore.getInstance()
                     .collection("users")
                     .document(uid)
-                    .set(mapOf("fcmToken" to token), com.google.firebase.firestore.SetOptions.merge())
-            }
+                    .update("fcmToken", token)
+            )
+            true
+        }.getOrElse { _ ->
+            // NOT_FOUND means the profile is not ready yet; keep the token
+            // pending. Any other error should also be retried later.
+            false
+        }
+
+        if (!uploaded) {
+            savePendingToken(token)
         } else {
-            // Store for upload after the user signs in.
-            getSharedPreferences("san3a_prefs", Context.MODE_PRIVATE)
-                .edit()
-                .putString("pending_fcm_token", token)
-                .apply()
+            clearPendingToken()
         }
     }
 
@@ -69,4 +80,24 @@ class San3aMessagingService : FirebaseMessagingService() {
             NotificationManagerCompat.from(this).notify(System.currentTimeMillis().toInt(), notification)
         }
     }
+
+    private fun savePendingToken(token: String) {
+        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(PENDING_FCM_TOKEN_KEY, token)
+            .apply()
+    }
+
+    private fun clearPendingToken() {
+        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .remove(PENDING_FCM_TOKEN_KEY)
+            .apply()
+    }
+
+    companion object {
+        private const val PREFS_NAME = "san3a_prefs"
+        private const val PENDING_FCM_TOKEN_KEY = "pending_fcm_token"
+    }
 }
+

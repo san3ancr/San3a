@@ -1,14 +1,13 @@
-package com.san3a.app.data
+﻿package com.san3a.app.data
 
-import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.tasks.await
 
 class UserRepository {
 
@@ -18,20 +17,21 @@ class UserRepository {
     fun observeProfile(uid: String): Flow<UserProfile?> = callbackFlow {
         val registration = users.document(uid).addSnapshotListener { snapshot, error ->
             if (error != null) {
-                close(error)
+                // Emit fallback but keep listening; closing would make the flow terminal.
+                trySend(null)
                 return@addSnapshotListener
             }
             trySend(snapshot?.toObject(UserProfile::class.java))
         }
         awaitClose { registration.remove() }
-    }.catch { emit(null) }
+    }
 
     fun observeCraftsmen(): Flow<List<UserProfile>> = callbackFlow {
         val registration = users
             .whereEqualTo("role", UserRole.CRAFTSMAN.value)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    close(error)
+                    trySend(emptyList())
                     return@addSnapshotListener
                 }
                 val list = snapshot?.documents
@@ -40,7 +40,7 @@ class UserRepository {
                 trySend(list)
             }
         awaitClose { registration.remove() }
-    }.catch { emit(emptyList()) }
+    }
 
     fun observeReviews(craftsmanUid: String): Flow<List<Review>> = callbackFlow {
         val registration = users.document(craftsmanUid)
@@ -48,7 +48,7 @@ class UserRepository {
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    close(error)
+                    trySend(emptyList())
                     return@addSnapshotListener
                 }
                 val list = snapshot?.documents
@@ -57,20 +57,57 @@ class UserRepository {
                 trySend(list)
             }
         awaitClose { registration.remove() }
-    }.catch { emit(emptyList()) }
+    }
+
+    suspend fun getProfile(uid: String): UserProfile? {
+        return users.document(uid).get().await().toObject(UserProfile::class.java)
+    }
 
     suspend fun saveProfile(profile: UserProfile) {
-        // Merge preserves server-side/extra fields (e.g. fcmToken) that are not
-        // part of UserProfile.
-        users.document(profile.uid).set(profile.toMap(), SetOptions.merge()).await()
+        val docRef = users.document(profile.uid)
+        val existing = docRef.get().await()
+        val data = mutableMapOf<String, Any?>(
+            "uid" to profile.uid,
+            "name" to profile.name,
+            "phone" to profile.phone,
+            "whatsapp" to profile.whatsapp,
+            "role" to profile.role,
+            "craft" to profile.craft,
+            "region" to profile.region,
+            "available" to profile.available,
+            "latitude" to profile.latitude,
+            "longitude" to profile.longitude
+        )
+
+        if (existing.exists()) {
+            // Preserve server/derived fields; never overwrite them from client.
+            val createdAt = existing.getLong("createdAt")
+            if (createdAt != null) data["createdAt"] = createdAt
+        } else {
+            data["createdAt"] = if (profile.createdAt > 0L) profile.createdAt else System.currentTimeMillis()
+            data["ratingSum"] = 0L
+            data["ratingCount"] = 0L
+        }
+
+        // Merge so fields not managed here (e.g. fcmToken, server-managed ratings) are preserved.
+        docRef.set(data, SetOptions.merge()).await()
     }
 
     suspend fun updateAvailability(uid: String, available: Boolean) {
         users.document(uid).update("available", available).await()
     }
 
-    suspend fun updateFcmToken(uid: String, token: String) {
-        users.document(uid).set(mapOf("fcmToken" to token), SetOptions.merge()).await()
+    /**
+     * Updates FCM token without creating a ghost user document.
+     * @return true when updated, false when user profile document does not exist.
+     */
+    suspend fun updateFcmToken(uid: String, token: String): Boolean {
+        return try {
+            users.document(uid).update("fcmToken", token).await()
+            true
+        } catch (e: FirebaseFirestoreException) {
+            if (e.code == FirebaseFirestoreException.Code.NOT_FOUND) false else throw e
+        }
     }
 
     suspend fun deleteProfile(uid: String) {
@@ -78,40 +115,12 @@ class UserRepository {
     }
 
     suspend fun submitReview(craftsmanUid: String, review: Review) {
-        val craftsmanRef = users.document(craftsmanUid)
-        val reviewRef = craftsmanRef.collection("reviews").document(review.userId)
-        db.runTransaction { txn ->
-            val existing = txn.get(reviewRef)
-            val oldRating = existing.getLong("rating") ?: 0L
-            val isNew = !existing.exists()
-            txn.set(reviewRef, review.toMap())
-            val delta = review.rating.toLong() - oldRating
-            val countDelta = if (isNew) 1L else 0L
-            txn.update(
-                craftsmanRef,
-                mapOf(
-                    "ratingSum" to FieldValue.increment(delta),
-                    "ratingCount" to FieldValue.increment(countDelta)
-                )
-            )
-        }.await()
+        // Write review only; ratingSum/ratingCount are aggregated by a Cloud Function.
+        val reviewRef = users.document(craftsmanUid)
+            .collection("reviews")
+            .document(review.userId)
+        reviewRef.set(review.toMap(), SetOptions.merge()).await()
     }
-
-    private fun UserProfile.toMap(): Map<String, Any?> = mapOf(
-        "uid" to uid,
-        "name" to name,
-        "phone" to phone,
-        "whatsapp" to whatsapp,
-        "role" to role,
-        "craft" to craft,
-        "region" to region,
-        "available" to available,
-        "createdAt" to createdAt,
-        "ratingSum" to ratingSum,
-        "ratingCount" to ratingCount,
-        "latitude" to latitude,
-        "longitude" to longitude
-    )
 
     private fun Review.toMap(): Map<String, Any?> = mapOf(
         "userId" to userId,

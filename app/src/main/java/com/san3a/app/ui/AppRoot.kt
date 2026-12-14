@@ -1,4 +1,4 @@
-package com.san3a.app.ui
+﻿package com.san3a.app.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -122,6 +122,8 @@ private fun SetupFlow(phone: String) {
 private fun MainFlow(profile: UserProfile, onSignOut: () -> Unit) {
     val navController = rememberNavController()
     val profileViewModel: ProfileViewModel = viewModel()
+    val deleteBusy by profileViewModel.busy.collectAsStateWithLifecycle()
+    val deleteError by profileViewModel.error.collectAsStateWithLifecycle()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
@@ -176,7 +178,9 @@ private fun MainFlow(profile: UserProfile, onSignOut: () -> Unit) {
                     profile = profile,
                     onToggleAvailability = { profileViewModel.toggleAvailability(profile) },
                     onSignOut = onSignOut,
-                    onDeleteAccount = { profileViewModel.deleteAccount() }
+                    onDeleteAccount = { profileViewModel.deleteAccount() },
+                    deleteBusy = deleteBusy,
+                    deleteError = deleteError
                 )
             }
             composable("${Routes.DETAIL}/{uid}") { entry ->
@@ -194,11 +198,11 @@ private fun MainFlow(profile: UserProfile, onSignOut: () -> Unit) {
 @Composable
 private fun CraftsmanDetailRoute(uid: String, currentUser: UserProfile, onBack: () -> Unit) {
     val repository = remember { UserRepository() }
-    val profile by repository.observeProfile(uid)
+    var retryKey by remember(uid) { mutableStateOf(0) }
+    var timedOut by remember(uid, retryKey) { mutableStateOf(false) }
+    val profile by remember(uid, retryKey) { repository.observeProfile(uid) }
         .collectAsStateWithLifecycle(initialValue = null)
 
-    var timedOut by remember(uid) { mutableStateOf(false) }
-    var retryKey by remember(uid) { mutableStateOf(0) }
     LaunchedEffect(uid, retryKey) {
         timedOut = false
         delay(8000)
@@ -210,7 +214,7 @@ private fun CraftsmanDetailRoute(uid: String, currentUser: UserProfile, onBack: 
         current != null -> CraftsmanDetailScreen(profile = current, currentUser = currentUser, onBack = onBack)
         timedOut -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("تعذّر تحميل ملف الحرفي", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("تعذر تحميل الملف. تحقق من الاتصال ثم أعد المحاولة.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
                 androidx.compose.material3.TextButton(onClick = { retryKey++ }) {
                     Text("إعادة المحاولة")

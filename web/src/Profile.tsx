@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { doc, updateDoc } from 'firebase/firestore';
-import { useAuth } from './AuthContext';
+import { useAuth } from './auth';
 import Navbar from './components/Navbar';
 import { db } from './firestore';
 import { formatWilayaLabel } from './types';

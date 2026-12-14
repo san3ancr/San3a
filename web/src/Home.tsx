@@ -191,6 +191,10 @@ export default function Home() {
                     target="_blank"
                     rel="noreferrer"
                     className="btn wa"
+                    onClick={(e) => {
+                      if (!formatWhatsappUrl(p.whatsapp || p.phone)) e.preventDefault();
+                    }}
+                    aria-disabled={!formatWhatsappUrl(p.whatsapp || p.phone)}
                   >
                     واتساب
                   </a>

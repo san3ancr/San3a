@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '../AuthContext';
+import { useAuth } from '../auth';
 
 export default function Navbar() {
   const { user, profile, signOut } = useAuth();

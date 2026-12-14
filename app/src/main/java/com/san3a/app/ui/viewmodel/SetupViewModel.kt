@@ -1,4 +1,4 @@
-package com.san3a.app.ui.viewmodel
+﻿package com.san3a.app.ui.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -72,7 +72,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
                     error = null
                 )
             } else {
-                _ui.value = _ui.value.copy(error = "تعذّر تحديد الموقع، تأكد من تفعيل GPS والصلاحية")
+                _ui.value = _ui.value.copy(error = "تعذر تحديد الموقع. تأكد من تفعيل GPS وصلاحية الموقع.")
             }
         }
     }
@@ -81,25 +81,25 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         val current = _ui.value
         val user = auth.currentUser()
         if (user == null) {
-            _ui.value = current.copy(error = "انتهت الجلسة، سجّل الدخول من جديد")
+            _ui.value = current.copy(error = "انتهت الجلسة. سجّل الدخول مرة أخرى.")
             return
         }
         if (current.name.isBlank()) {
-            _ui.value = current.copy(error = "أدخل الاسم")
+            _ui.value = current.copy(error = "الاسم مطلوب")
             return
         }
         val authPhone = normalizePhone(user.phoneNumber.orEmpty())
         val phone = authPhone.ifBlank { current.phone }
         if (phone.isBlank()) {
-            _ui.value = current.copy(error = "أدخل رقم الجوال")
+            _ui.value = current.copy(error = "رقم الهاتف مطلوب")
             return
         }
         if (current.role == UserRole.CRAFTSMAN && current.craft.isBlank()) {
-            _ui.value = current.copy(error = "اختر الحرفة")
+            _ui.value = current.copy(error = "اختر المهنة")
             return
         }
         if (current.role == UserRole.CRAFTSMAN && current.region.isBlank()) {
-            _ui.value = current.copy(error = "اختر منطقة العمل")
+            _ui.value = current.copy(error = "اختر المنطقة")
             return
         }
 
@@ -124,7 +124,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
                 repo.saveProfile(profile)
                 _ui.value = _ui.value.copy(saving = false, error = null)
             } catch (e: Exception) {
-                _ui.value = _ui.value.copy(saving = false, error = e.localizedMessage ?: "تعذّر الحفظ")
+                _ui.value = _ui.value.copy(saving = false, error = e.localizedMessage ?: "حدث خطأ أثناء الحفظ")
             }
         }
     }

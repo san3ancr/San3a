@@ -121,10 +121,16 @@ export const REGIONS = WILAYAS.map((w) => w.name);
 
 export function formatWhatsappUrl(raw: string): string {
   let digits = raw.replace(/[^0-9]/g, '');
-  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.startsWith('00213')) digits = digits.slice(2);
+  else if (digits.startsWith('00')) digits = digits.slice(2);
   if (digits.length === 10 && digits.startsWith('0')) {
     digits = `213${digits.slice(1)}`;
   }
+  if (digits.length === 9 && /^[567]/.test(digits)) {
+    digits = `213${digits}`;
+  }
+  // A missing/invalid number should not produce a broken wa.me link.
+  if (!digits) return '';
   return `https://wa.me/${digits}`;
 }
 

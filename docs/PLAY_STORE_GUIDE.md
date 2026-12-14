@@ -20,34 +20,17 @@
 
 > بدون إضافة SHA-1، قد يفشل التحقق التلقائي لرقم الجوال (reCAPTCHA).
 
-### قواعد Firestore المقترحة
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /users/{uid} {
-      // الجميع (المسجّلون) يقرؤون ملفات الحرفيين
-      allow read: if request.auth != null;
-      allow create: if request.auth != null && request.auth.uid == uid;
-      // صاحب الملف يعدّل كل شيء، أو أي زبون يعدّل حقلي التقييم فقط
-      allow update: if request.auth != null && (
-        request.auth.uid == uid ||
-        request.resource.data.diff(resource.data)
-          .affectedKeys().hasOnly(['ratingSum', 'ratingCount'])
-      );
-      allow delete: if request.auth != null && request.auth.uid == uid;
+### قواعد Firestore والوظائف السحابية
+القواعد المعتمدة الآن موجودة في `web/firestore.rules`، وليس في هذا الدليل.
+يُمنع العميل من تعديل `ratingSum` / `ratingCount` مباشرة؛ المراجعة تُكتب فقط،
+وتتولى الدالة `recalculateCraftsmanRating` في `web/functions` حساب المتوسط.
+كما تُجرى إزالة الحساب عبر الدالة `deleteAccount` حتى تُحذف المراجعات مع الحساب.
 
-      match /reviews/{reviewerId} {
-        allow read: if request.auth != null;
-        allow create, update, delete: if request.auth != null
-          && request.auth.uid == reviewerId;
-      }
-    }
-  }
-}
+انشرها من مجلد `web`:
 ```
-> قاعدة `hasOnly(['ratingSum','ratingCount'])` تسمح للزبون بتحديث المتوسط فقط
-> عبر Transaction، دون السماح له بتعديل بقية بيانات الحرفي.
+npm install --prefix functions
+npx firebase deploy --only firestore:rules,firestore:indexes,functions
+```
 
 ## 1.b) تفعيل الدخول بحساب Google (الطريقة الموصى بها)
 1. Firebase Console → **Authentication** → **Sign-in method** → فعّل **Google**.

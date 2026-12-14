@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { doc, setDoc } from 'firebase/firestore';
-import { useAuth } from './AuthContext';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { useAuth } from './auth';
 import Navbar from './components/Navbar';
 import { db } from './firestore';
 import { CRAFT_ITEMS, WILAYAS } from './types';
@@ -45,25 +45,31 @@ export default function Setup({ isEdit = false }: { isEdit?: boolean }) {
     setSaving(true);
     setError(null);
 
-    const newProfile: UserProfile = {
-      uid: user.uid,
-      name: name.trim(),
-      phone: finalPhone.trim(),
-      whatsapp: (whatsapp || finalPhone).trim(),
-      role,
-      craft: role === 'craftsman' ? craft : '',
-      region: role === 'craftsman' ? wilaya : '',
-      available: profile?.available ?? true,
-      createdAt: profile?.createdAt || Date.now(),
-      ratingSum: profile?.ratingSum || 0,
-      ratingCount: profile?.ratingCount || 0,
-      latitude: profile?.latitude || 0,
-      longitude: profile?.longitude || 0,
-      bio: role === 'craftsman' ? bio.trim() : '',
-    };
-
     try {
-      await setDoc(doc(db, 'users', user.uid), newProfile, { merge: true });
+      const ref = doc(db, 'users', user.uid);
+      const snap = await getDoc(ref);
+      const server = (snap.exists() ? snap.data() : {}) as Partial<UserProfile>;
+
+      // Preserve server-owned fields from the live document, not the cached
+      // profile, so an edit can never reset ratings, creation time or location.
+      const newProfile: UserProfile = {
+        uid: user.uid,
+        name: name.trim(),
+        phone: finalPhone.trim(),
+        whatsapp: (whatsapp || finalPhone).trim(),
+        role,
+        craft: role === 'craftsman' ? craft : '',
+        region: role === 'craftsman' ? wilaya : '',
+        available: server.available ?? profile?.available ?? true,
+        createdAt: server.createdAt ?? profile?.createdAt ?? Date.now(),
+        ratingSum: server.ratingSum ?? 0,
+        ratingCount: server.ratingCount ?? 0,
+        latitude: server.latitude ?? 0,
+        longitude: server.longitude ?? 0,
+        bio: role === 'craftsman' ? bio.trim() : '',
+      };
+
+      await setDoc(ref, newProfile, { merge: true });
       clearPendingRole();
       await refreshProfile();
       navigate(isEdit ? '/profile' : '/', { replace: true });

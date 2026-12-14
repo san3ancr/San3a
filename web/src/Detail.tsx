@@ -1,16 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import {
-  doc,
-  collection,
-  query,
-  orderBy,
-  onSnapshot,
-  runTransaction,
-  increment,
-} from 'firebase/firestore';
+import { doc, collection, query, orderBy, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from './firestore';
-import { useAuth } from './AuthContext';
+import { useAuth } from './auth';
 import Navbar from './components/Navbar';
 import { formatWhatsappUrl, formatWilayaLabel } from './types';
 import type { UserProfile, Review } from './types';
@@ -25,6 +17,8 @@ export default function Detail() {
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const hasPrefilledRef = useRef(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -32,10 +26,16 @@ export default function Detail() {
     const unsubP = onSnapshot(
       doc(db, 'users', uid),
       (snap) => {
-        if (snap.exists()) setP(snap.data() as UserProfile);
+        if (snap.exists()) {
+          setP(snap.data() as UserProfile);
+          setLoadError(false);
+        } else {
+          setLoadError(true);
+        }
       },
       (err) => {
         console.error('Detail profile snapshot error', err);
+        setLoadError(true);
       }
     );
     const q = query(collection(db, 'users', uid, 'reviews'), orderBy('createdAt', 'desc'));
@@ -44,12 +44,14 @@ export default function Detail() {
       (snap) => {
         const list = snap.docs.map((d) => d.data() as Review);
         setReviews(list);
-        if (user) {
+        // Only prefill the form on the first snapshot for this profile/user.
+        if (!hasPrefilledRef.current && user) {
           const mine = list.find((r) => r.userId === user.uid);
           if (mine) {
             setStars(mine.rating);
             setComment(mine.comment || '');
           }
+          hasPrefilledRef.current = true;
         }
       },
       (err) => {
@@ -67,26 +69,15 @@ export default function Detail() {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const craftsmanRef = doc(db, 'users', uid);
+      // Write only the review. A Cloud Function recalculates the aggregates,
+      // so clients cannot tamper with ratingSum/ratingCount.
       const reviewRef = doc(db, 'users', uid, 'reviews', user.uid);
-
-      await runTransaction(db, async (txn) => {
-        const existing = await txn.get(reviewRef);
-        const oldRating = existing.exists() ? Number(existing.data()?.rating || 0) : 0;
-        const isNew = !existing.exists();
-
-        txn.set(reviewRef, {
-          userId: user.uid,
-          userName: me?.name || 'مستخدم',
-          rating: stars,
-          comment: comment.trim(),
-          createdAt: Date.now(),
-        });
-
-        txn.update(craftsmanRef, {
-          ratingSum: increment(stars - oldRating),
-          ratingCount: increment(isNew ? 1 : 0),
-        });
+      await setDoc(reviewRef, {
+        userId: user.uid,
+        userName: me?.name || 'مستخدم',
+        rating: stars,
+        comment: comment.trim(),
+        createdAt: Date.now(),
       });
     } catch (err: any) {
       console.error('submit review error', err);
@@ -118,11 +109,18 @@ export default function Detail() {
     } catch {}
   }
 
-  if (!p) {
+  const ratingCount = reviews.length || p?.ratingCount || 0;
+  const ratingSum = reviews.length
+    ? reviews.reduce((sum, r) => sum + Number(r.rating || 0), 0)
+    : p?.ratingSum || 0;
+
+  if (!p || loadError) {
     return (
       <div className="shell">
         <Navbar />
-        <div className="page center">جارٍ التحميل...</div>
+        <div className="page center">
+          {loadError ? 'تعذّر تحميل الملف الشخصي. تأكد من صحة الرابط أو حاول لاحقًا.' : 'جارٍ التحميل...'}
+        </div>
       </div>
     );
   }
@@ -131,7 +129,7 @@ export default function Detail() {
     <div className="shell">
       <Navbar />
       <main className="page detail-page">
-        <button type="button" className="link" onClick={() => navigate(-1)}>
+        <button type="button" className="link" onClick={() => navigate('/')}>
           → رجوع إلى القائمة
         </button>
 
@@ -149,7 +147,7 @@ export default function Detail() {
           </p>
           {p.bio && <p className="bio-full">{p.bio}</p>}
           <p className="rating">
-            ⭐ {p.ratingCount ? (p.ratingSum / p.ratingCount).toFixed(1) : 'لا تقييمات'} ({p.ratingCount})
+            ⭐ {ratingCount ? (ratingSum / ratingCount).toFixed(1) : 'لا تقييمات'} ({ratingCount})
           </p>
 
           <div className="actions">
@@ -161,6 +159,10 @@ export default function Detail() {
               target="_blank"
               rel="noreferrer"
               className="btn wa"
+              onClick={(e) => {
+                if (!formatWhatsappUrl(p.whatsapp || p.phone)) e.preventDefault();
+              }}
+              aria-disabled={!formatWhatsappUrl(p.whatsapp || p.phone)}
             >
               مراسلة واتساب
             </a>
@@ -175,15 +177,19 @@ export default function Detail() {
           {user && user.uid !== uid && (
             <div className="card review-form">
               <p>قيّم هذا الحرفي</p>
-              <div className="stars">
+              <div className="stars" role="group" aria-label="التقييم من 1 إلى 5 نجوم">
                 {[1, 2, 3, 4, 5].map((n) => (
-                  <span
+                  <button
                     key={n}
+                    type="button"
+                    aria-label={`${n} نجوم`}
+                    aria-pressed={stars === n}
+                    className="star-button"
                     onClick={() => setStars(n)}
-                    style={{ cursor: 'pointer', color: n <= stars ? '#F5A623' : '#ccc' }}
+                    style={{ color: n <= stars ? '#F5A623' : '#ccc' }}
                   >
                     ★
-                  </span>
+                  </button>
                 ))}
               </div>
               <textarea

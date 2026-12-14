@@ -1,4 +1,4 @@
-package com.san3a.app.ui.viewmodel
+﻿package com.san3a.app.ui.viewmodel
 
 import android.app.Application
 import android.content.Context
@@ -38,21 +38,28 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
                     _state.value = SessionState.LoggedOut
                 } else {
                     _state.value = SessionState.Loading
-                    viewModelScope.launch {
-                        val prefs = getApplication<Application>()
-                            .getSharedPreferences("san3a_prefs", Context.MODE_PRIVATE)
-                        val pending = prefs.getString("pending_fcm_token", null)
-                        if (!pending.isNullOrBlank()) {
-                            runCatching { userRepo.updateFcmToken(user.uid, pending) }
-                            prefs.edit().remove("pending_fcm_token").apply()
-                        }
-                    }
                     profileJob = viewModelScope.launch {
                         userRepo.observeProfile(user.uid).collect { profile ->
-                            _state.value = if (profile == null || profile.name.isBlank()) {
-                                SessionState.NeedsProfile(user.uid, user.phoneNumber.orEmpty())
+                            val hasProfile = profile != null && profile.name.isNotBlank()
+                            _state.value = if (hasProfile) {
+                                SessionState.Ready(profile!!)
                             } else {
-                                SessionState.Ready(profile)
+                                SessionState.NeedsProfile(user.uid, user.phoneNumber.orEmpty())
+                            }
+
+                            // Upload pending FCM token only after a real profile exists.
+                            if (hasProfile) {
+                                val prefs = getApplication<Application>()
+                                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                                val pending = prefs.getString(PENDING_FCM_TOKEN_KEY, null)
+                                if (!pending.isNullOrBlank()) {
+                                    val uploaded = runCatching {
+                                        userRepo.updateFcmToken(user.uid, pending)
+                                    }.getOrDefault(false)
+                                    if (uploaded) {
+                                        prefs.edit().remove(PENDING_FCM_TOKEN_KEY).apply()
+                                    }
+                                }
                             }
                         }
                     }
@@ -63,5 +70,10 @@ class SessionViewModel(application: Application) : AndroidViewModel(application)
 
     fun signOut() {
         authRepo.signOut()
+    }
+
+    companion object {
+        private const val PREFS_NAME = "san3a_prefs"
+        private const val PENDING_FCM_TOKEN_KEY = "pending_fcm_token"
     }
 }

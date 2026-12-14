@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   browserPopupRedirectResolver,
   getRedirectResult,
@@ -9,6 +9,7 @@ import {
   signOut as fbSignOut,
   type User,
 } from 'firebase/auth';
+import { AuthContext } from './auth';
 import { auth } from './firebase';
 import type { UserProfile, UserRole } from './types';
 
@@ -17,23 +18,6 @@ const PENDING_ROLE_KEY = 'san3a_pending_role';
 const SESSION_HINT_KEY = 'san3a_signed_in';
 const PROFILE_CACHE_PREFIX = 'san3a_profile_';
 const PROFILE_LOAD_TIMEOUT_MS = 4000;
-
-interface AuthContextValue {
-  user: User | null;
-  profile: UserProfile | null;
-  loading: boolean;
-  hasSessionHint: boolean;
-  checkingRedirect: boolean;
-  signingIn: boolean;
-  authError: string | null;
-  signInWithGoogle: (preferredRole?: UserRole) => Promise<void>;
-  signOut: () => Promise<void>;
-  refreshProfile: () => Promise<void>;
-  getPendingRole: () => UserRole;
-  clearPendingRole: () => void;
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null);
 
 function readCachedProfile(uid: string): UserProfile | null {
   try {
@@ -124,15 +108,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const profileSeqRef = useRef(0);
   const pendingLoadsRef = useRef(0);
   const initFlagsRef = useRef({ authState: false, redirect: !checkingRedirect });
+  const authStartRef = useRef(0);
   const mountedRef = useRef(true);
 
   function syncLoadingState() {
     if (!mountedRef.current) return;
-    if (
-      initFlagsRef.current.authState &&
-      initFlagsRef.current.redirect &&
-      pendingLoadsRef.current === 0
-    ) {
+    // In practice the redirect check finishes very quickly; cap the wait so a
+    // missed referrer or a stray session flag can never leave the UI stuck on
+    // a spinner forever.
+    const redirectReady =
+      initFlagsRef.current.redirect || performance.now() - authStartRef.current > 1500;
+    if (initFlagsRef.current.authState && redirectReady && pendingLoadsRef.current === 0) {
       setLoading(false);
     }
   }
@@ -175,6 +161,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     mountedRef.current = true;
+    authStartRef.current = performance.now();
 
     let wasPendingRedirect = false;
     let cameFromAuthOrigin = false;
@@ -196,6 +183,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             try { localStorage.setItem(SESSION_HINT_KEY, '1'); } catch {}
             setHasSessionHint(true);
             setUser(result.user);
+            initFlagsRef.current.authState = true;
             await loadProfile(result.user, { blockLoading: true });
           } else if (cameFromAuthOrigin && !auth.currentUser) {
             setAuthError(
@@ -212,6 +200,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           syncLoadingState();
         }
       })();
+    } else {
+      // No pending redirect: the initFlags default already covers this, but
+      // call once so loading resolves even if onAuthStateChanged is delayed.
+      syncLoadingState();
     }
 
     const unsub = onAuthStateChanged(auth, async (u) => {
@@ -323,10 +315,4 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth outside provider');
-  return ctx;
 }

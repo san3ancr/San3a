@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
-import { useAuth } from './AuthContext';
+import { useAuth } from './auth';
 import GoogleButton from './components/GoogleButton';
 import Navbar from './components/Navbar';
 import type { UserRole } from './types';

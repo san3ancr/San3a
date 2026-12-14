@@ -7,13 +7,20 @@ import {
 } from 'firebase/auth';
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyB_C9a6kecrPSiK26j4eomNtTSk-43iuvo',
-  authDomain: 'san3a-98fdb.firebaseapp.com',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'san3a-98fdb',
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'san3a-98fdb.firebasestorage.app',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '673930513703',
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
   appId: import.meta.env.VITE_FIREBASE_APP_ID || '',
 };
+
+const missing = (['apiKey', 'authDomain', 'projectId'] as const).filter(
+  (key) => !firebaseConfig[key]
+);
+if (missing.length) {
+  throw new Error(`Missing Firebase env vars: ${missing.join(', ')}`);
+}
 
 export const app = initializeApp(firebaseConfig);
 export const auth = initializeAuth(app, {

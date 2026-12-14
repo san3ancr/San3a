@@ -1,0 +1,64 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function validText(d, key, max) {
+      return d.get(key, '') is string && d.get(key, '').size() <= max;
+    }
+
+    function validEditable(d) {
+      return d.get('name', '').size() >= 1
+        && validText(d, 'name', 80)
+        && validText(d, 'phone', 20)
+        && validText(d, 'whatsapp', 20)
+        && (d.get('role', '') == 'craftsman' || d.get('role', '') == 'customer')
+        && validText(d, 'craft', 80)
+        && validText(d, 'region', 80)
+        && validText(d, 'bio', 220)
+        && d.get('available', true) is bool;
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn();
+
+      // New profiles start neutral. Later changes to rating fields are made
+      // only by the trusted Cloud Function, never by the client.
+      allow create: if isOwner(uid)
+        && request.resource.data.get('uid', '') == uid
+        && validEditable(request.resource.data)
+        && request.resource.data.get('createdAt', 0) is int
+        && request.resource.data.get('ratingSum', 0) == 0
+        && request.resource.data.get('ratingCount', 0) == 0;
+
+      // Users may edit only their own editable profile fields.
+      allow update: if isOwner(uid)
+        && validEditable(request.resource.data)
+        && !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['uid', 'createdAt', 'ratingSum', 'ratingCount', 'latitude', 'longitude', 'fcmToken']);
+
+      // Account deletion is handled by the deleteAccount Cloud Function,
+      // which also removes the reviews subcollection.
+      allow delete: if false;
+
+      match /reviews/{reviewerId} {
+        allow read: if signedIn();
+        allow create, update: if isOwner(reviewerId)
+          && reviewerId != uid
+          && request.resource.data.get('userId', '') == reviewerId
+          && request.resource.data.get('rating', 0) is int
+          && request.resource.data.get('rating', 0) >= 1
+          && request.resource.data.get('rating', 0) <= 5
+          && validText(request.resource.data, 'comment', 500)
+          && request.resource.data.get('createdAt', 0) is int;
+        allow delete: if isOwner(reviewerId);
+      }
+    }
+  }
+}

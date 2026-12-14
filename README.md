@@ -57,9 +57,20 @@ gradlew.bat bundleRelease      # AAB للنشر على Google Play
 gradlew.bat assembleRelease    # APK موقّع
 ```
 
-## قواعد Firestore المقترحة
-انظر `docs/PLAY_STORE_GUIDE.md` لنسخة القواعد المقترحة (كل مستخدم يقرأ/يكتب ملفه،
-والجميع يقرأ ملفات الحرفيين).
+## موقع الويب (Vercel)
+- دليل المشروع المفضّل في Vercel هو **جذر المستودع**؛ الإعداد في `vercel.json` يبني `web` ويُخرج `web/dist`. يوجد `web/vercel.json` مطابق للاستخدام إذا كان مشروع Vercel يشير إلى مجلد `web`.
+- صفحات السياسة والشروط و`robots.txt` و`sitemap.xml` تُنسخ إلى `web/public` قبل البناء.
+- متغيرات Firebase تُقرأ من `web/.env.production` أو من متغيرات بيئة Vercel.
+
+## قواعد Firestore والوظائف السحابية
+- القواعد: `web/firestore.rules` — تمنع تلاعب التقييمات من العميل.
+- الدوال: `web/functions` — تحسب التقييمات وتحذف الحساب وبياناته المرتبطة.
+- النشر (بعد تسجيل الدخول إلى Firebase CLI):
+```
+cd web
+npm install --prefix functions
+npx firebase deploy --only firestore:rules,firestore:indexes,functions
+```
 
 ## النشر
 اتبع `docs/PLAY_STORE_GUIDE.md`، وسياسة الخصوصية في `docs/PRIVACY_POLICY.md`.
