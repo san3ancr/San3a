@@ -48,33 +48,57 @@ export default function Setup({ isEdit = false }: { isEdit?: boolean }) {
     try {
       const ref = doc(db, 'users', user.uid);
       const snap = await getDoc(ref);
-      const server = (snap.exists() ? snap.data() : {}) as Partial<UserProfile>;
 
-      // Preserve server-owned fields from the live document, not the cached
-      // profile, so an edit can never reset ratings, creation time or location.
-      const newProfile: UserProfile = {
-        uid: user.uid,
-        name: name.trim(),
-        phone: finalPhone.trim(),
-        whatsapp: (whatsapp || finalPhone).trim(),
-        role,
-        craft: role === 'craftsman' ? craft : '',
-        region: role === 'craftsman' ? wilaya : '',
-        available: server.available ?? profile?.available ?? true,
-        createdAt: server.createdAt ?? profile?.createdAt ?? Date.now(),
-        ratingSum: server.ratingSum ?? 0,
-        ratingCount: server.ratingCount ?? 0,
-        latitude: server.latitude ?? 0,
-        longitude: server.longitude ?? 0,
-        bio: role === 'craftsman' ? bio.trim() : '',
-      };
+      if (!snap.exists()) {
+        // First-time profile: create with neutral/server-owned defaults.
+        const newProfile: UserProfile = {
+          uid: user.uid,
+          name: name.trim(),
+          phone: finalPhone.trim(),
+          whatsapp: (whatsapp || finalPhone).trim(),
+          role,
+          craft: role === 'craftsman' ? craft : '',
+          region: role === 'craftsman' ? wilaya : '',
+          available: true,
+          createdAt: Date.now(),
+          ratingSum: 0,
+          ratingCount: 0,
+          latitude: 0,
+          longitude: 0,
+          bio: role === 'craftsman' ? bio.trim() : '',
+        };
+        await setDoc(ref, newProfile);
+      } else {
+        // Existing profile: update only user-editable fields so Firestore rules
+        // can reject tampering with ratings/ownership/server-owned fields.
+        const server = snap.data() as Partial<UserProfile>;
+        await setDoc(
+          ref,
+          {
+            name: name.trim(),
+            phone: finalPhone.trim(),
+            whatsapp: (whatsapp || finalPhone).trim(),
+            role,
+            craft: role === 'craftsman' ? craft : '',
+            region: role === 'craftsman' ? wilaya : '',
+            available: server.available ?? profile?.available ?? true,
+            bio: role === 'craftsman' ? bio.trim() : '',
+          },
+          { merge: true }
+        );
+      }
 
-      await setDoc(ref, newProfile, { merge: true });
       clearPendingRole();
       await refreshProfile();
       navigate(isEdit ? '/profile' : '/', { replace: true });
     } catch (err: any) {
-      setError(err?.message || 'تعذّر الحفظ، حاول مرة أخرى');
+      console.error('profile save error', err);
+      const code = err?.code as string | undefined;
+      if (code === 'permission-denied') {
+        setError('لا تملك صلاحية حفظ هذه البيانات. تأكد من تسجيل الدخول، وإذا استمرت المشكلة فالقواعد على الخادم تحتاج نشر التحديثات.');
+      } else {
+        setError(err?.message || 'تعذّر الحفظ، حاول مرة أخرى');
+      }
     } finally {
       setSaving(false);
     }
