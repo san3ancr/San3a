@@ -36,6 +36,7 @@ import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,7 +58,6 @@ import com.san3a.app.ui.viewmodel.SetupUiState
 @Composable
 fun SetupScreen(
     ui: SetupUiState,
-    phone: String,
     onRole: (UserRole) -> Unit,
     onName: (String) -> Unit,
     onPhone: (String) -> Unit,
@@ -66,7 +66,9 @@ fun SetupScreen(
     onRegion: (String) -> Unit,
     onExperienceYears: (Long) -> Unit,
     onCaptureLocation: () -> Unit,
-    onSave: () -> Unit
+    onSave: () -> Unit,
+    isEdit: Boolean = false,
+    onBack: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -102,11 +104,20 @@ fun SetupScreen(
             .imePadding()
             .padding(24.dp)
     ) {
-        Text(
-            text = "أكمل ملفك",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = if (isEdit) "تعديل الملف الشخصي" else "أكمل ملفك",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            if (onBack != null) {
+                TextButton(onClick = onBack) { Text("رجوع") }
+            }
+        }
         Spacer(Modifier.height(8.dp))
         Text(
             text = "اختر نوع الحساب ثم أدخل بياناتك ورقم جوالك.",
@@ -136,19 +147,17 @@ fun SetupScreen(
         }
 
         Spacer(Modifier.height(20.dp))
-        if (phone.isBlank()) {
-            OutlinedTextField(
-                value = ui.phone,
-                onValueChange = onPhone,
-                label = { Text("رقم الجوال") },
-                placeholder = { Text("+9665xxxxxxxx") },
-                leadingIcon = { Icon(Icons.Filled.Phone, contentDescription = null) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(12.dp))
-        }
+        OutlinedTextField(
+            value = ui.phone,
+            onValueChange = onPhone,
+            label = { Text("رقم الجوال") },
+            placeholder = { Text("+9665xxxxxxxx") },
+            leadingIcon = { Icon(Icons.Filled.Phone, contentDescription = null) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = ui.name,
             onValueChange = onName,
@@ -231,7 +240,7 @@ fun SetupScreen(
                     color = MaterialTheme.colorScheme.onPrimary
                 )
             } else {
-                Text("حفظ ومتابعة", style = MaterialTheme.typography.labelLarge)
+                Text(if (isEdit) "حفظ التعديلات" else "حفظ ومتابعة", style = MaterialTheme.typography.labelLarge)
             }
         }
     }

@@ -7,9 +7,9 @@ import com.san3a.app.data.AuthRepository
 import com.san3a.app.data.LocationProvider
 import com.san3a.app.data.UserProfile
 import com.san3a.app.data.UserRepository
+import com.san3a.app.data.UserRole
 import com.san3a.app.data.normalizePhone
 import com.san3a.app.data.normalizePhoneKey
-import com.san3a.app.data.UserRole
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +25,7 @@ data class SetupUiState(
     val experienceYears: Long = 0L,
     val latitude: Double = 0.0,
     val longitude: Double = 0.0,
+    val available: Boolean = true,
     val saving: Boolean = false,
     val error: String? = null
 ) {
@@ -39,6 +40,27 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _ui = MutableStateFlow(SetupUiState())
     val ui: StateFlow<SetupUiState> = _ui.asStateFlow()
+
+    private var onSaved: (() -> Unit)? = null
+
+    fun setOnSaved(callback: () -> Unit) {
+        onSaved = callback
+    }
+
+    fun startEdit(profile: UserProfile) {
+        _ui.value = SetupUiState(
+            role = UserRole.from(profile.role),
+            name = profile.name,
+            phone = profile.phone,
+            whatsapp = profile.whatsapp,
+            craft = profile.craft,
+            region = profile.region,
+            experienceYears = profile.experienceYears,
+            latitude = profile.latitude,
+            longitude = profile.longitude,
+            available = profile.available
+        )
+    }
 
     fun setRole(role: UserRole) {
         _ui.value = _ui.value.copy(role = role, error = null)
@@ -135,13 +157,14 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
                     craft = if (current.role == UserRole.CRAFTSMAN) current.craft else "",
                     region = if (current.role == UserRole.CRAFTSMAN) current.region else "",
                     experienceYears = if (current.role == UserRole.CRAFTSMAN) current.experienceYears else 0L,
-                    available = true,
+                    available = current.available,
                     createdAt = System.currentTimeMillis(),
                     latitude = current.latitude,
                     longitude = current.longitude
                 )
                 repo.saveProfile(profile)
                 _ui.value = _ui.value.copy(saving = false, error = null)
+                onSaved?.invoke()
             } catch (e: Exception) {
                 val message = if (e.message == "duplicate-contact") {
                     "رقم الهاتف أو واتساب مستخدم بالفعل في حساب آخر."
@@ -152,5 +175,4 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
-
 }

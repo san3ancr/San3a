@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -46,6 +47,7 @@ import com.san3a.app.data.UserProfile
 fun ProfileScreen(
     profile: UserProfile,
     onToggleAvailability: () -> Unit,
+    onEditProfile: () -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit = {},
     deleteBusy: Boolean = false,
@@ -107,6 +109,19 @@ fun ProfileScreen(
                     RatingLine(ratingAvg = profile.ratingAvg, count = profile.ratingCount)
                 }
             }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        OutlinedButton(
+            onClick = onEditProfile,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            Icon(Icons.Filled.Edit, contentDescription = null)
+            Spacer(Modifier.size(8.dp))
+            Text("تعديل الحساب")
         }
 
         Spacer(Modifier.height(16.dp))

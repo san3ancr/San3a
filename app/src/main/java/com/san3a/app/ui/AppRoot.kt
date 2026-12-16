@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,11 +58,22 @@ fun AppRoot() {
     when (val current = state) {
         SessionState.Loading -> SplashScreen()
         SessionState.LoggedOut -> AuthFlow()
-        is SessionState.NeedsProfile -> SetupFlow(phone = current.phone)
-        is SessionState.Ready -> MainFlow(
-            profile = current.profile,
-            onSignOut = sessionViewModel::signOut
-        )
+        is SessionState.NeedsProfile -> SetupFlow()
+        is SessionState.Ready -> {
+            var editing by remember(current.profile.uid) { mutableStateOf(false) }
+            if (editing) {
+                SetupFlow(
+                    profile = current.profile,
+                    onDone = { editing = false }
+                )
+            } else {
+                MainFlow(
+                    profile = current.profile,
+                    onSignOut = sessionViewModel::signOut,
+                    onEditProfile = { editing = true }
+                )
+            }
+        }
     }
 }
 
@@ -80,12 +92,21 @@ private fun AuthFlow() {
 }
 
 @Composable
-private fun SetupFlow(phone: String) {
+private fun SetupFlow(
+    profile: UserProfile? = null,
+    onDone: (() -> Unit)? = null
+) {
     val vm: SetupViewModel = viewModel()
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val currentOnDone by rememberUpdatedState(onDone)
+    LaunchedEffect(profile?.uid) {
+        if (profile != null) {
+            vm.startEdit(profile)
+            vm.setOnSaved { currentOnDone?.invoke() }
+        }
+    }
     SetupScreen(
         ui = ui,
-        phone = phone,
         onRole = vm::setRole,
         onName = vm::onName,
         onPhone = vm::onPhone,
@@ -94,12 +115,18 @@ private fun SetupFlow(phone: String) {
         onRegion = vm::onRegion,
         onExperienceYears = vm::onExperienceYears,
         onCaptureLocation = vm::captureLocation,
-        onSave = vm::save
+        onSave = vm::save,
+        isEdit = profile != null,
+        onBack = if (profile != null) onDone else null
     )
 }
 
 @Composable
-private fun MainFlow(profile: UserProfile, onSignOut: () -> Unit) {
+private fun MainFlow(
+    profile: UserProfile,
+    onSignOut: () -> Unit,
+    onEditProfile: () -> Unit
+) {
     val navController = rememberNavController()
     val profileViewModel: ProfileViewModel = viewModel()
     val deleteBusy by profileViewModel.busy.collectAsStateWithLifecycle()
@@ -157,6 +184,7 @@ private fun MainFlow(profile: UserProfile, onSignOut: () -> Unit) {
                 ProfileScreen(
                     profile = profile,
                     onToggleAvailability = { profileViewModel.toggleAvailability(profile) },
+                    onEditProfile = onEditProfile,
                     onSignOut = onSignOut,
                     onDeleteAccount = { profileViewModel.deleteAccount() },
                     deleteBusy = deleteBusy,
