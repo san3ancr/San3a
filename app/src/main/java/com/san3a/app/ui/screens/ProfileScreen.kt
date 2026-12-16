@@ -1,5 +1,7 @@
 ﻿package com.san3a.app.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,11 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Badge
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Logout
-import androidx.compose.material.icons.filled.Phone
-import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -29,17 +26,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -65,7 +60,7 @@ fun ProfileScreen(
             .padding(16.dp)
     ) {
         Text(
-            text = "�?�?�?�?�?",
+            text = "حسابي",
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground
         )
@@ -102,7 +97,7 @@ fun ProfileScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = if (profile.isCraftsman) "�?�?�?�? �?�?�?�?" else "�?�?�?�? ���?�?�?",
+                    text = if (profile.isCraftsman) "حساب حرفي" else "حساب زبون",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.secondary,
                     fontWeight = FontWeight.SemiBold
@@ -122,16 +117,16 @@ fun ProfileScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    InfoRow("�?�?�?�?�?�?", profile.craft)
+                    InfoRow("الحرفة", profile.craft)
                     Spacer(Modifier.height(10.dp))
-                    InfoRow("�?�?�?�?���?�?", profile.region)
+                    InfoRow("المنطقة", profile.region)
                     Spacer(Modifier.height(10.dp))
                     InfoRow("سنوات الخبرة", ExperienceOptions.label(profile.experienceYears))
                     Spacer(Modifier.height(10.dp))
-                    InfoRow("�?�?�?�?�?�?", profile.phone)
+                    InfoRow("الهاتف", profile.phone)
                     if (profile.whatsapp.isNotBlank()) {
                         Spacer(Modifier.height(10.dp))
-                        InfoRow("�?�?�?�?�?�?", profile.whatsapp)
+                        InfoRow("واتساب", profile.whatsapp)
                     }
                     Spacer(Modifier.height(16.dp))
                     Row(
@@ -141,12 +136,12 @@ fun ProfileScreen(
                     ) {
                         Column {
                             Text(
-                                text = "�?�?�?�? �?�?�?�?�?�?�?�?�?",
+                                text = "حالة الاستقبال",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = if (profile.available) "�?�?�?�? �?�?�?�?�?�?�?�? �?�?���?�?�?�?" else "�?�?�? �?�?�?�? �?�?�?�?�?�?",
+                                text = if (profile.available) "متاح لاستقبال الطلبات" else "غير متاح حاليًا",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -164,10 +159,10 @@ fun ProfileScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    InfoRow("�?�?�?�?�?�?", profile.phone)
+                    InfoRow("الهاتف", profile.phone)
                     if (profile.whatsapp.isNotBlank()) {
                         Spacer(Modifier.height(10.dp))
-                        InfoRow("�?�?�?�?�?�?", profile.whatsapp)
+                        InfoRow("واتساب", profile.whatsapp)
                     }
                 }
             }
@@ -186,7 +181,7 @@ fun ProfileScreen(
                 .fillMaxWidth()
                 .height(48.dp)
         ) {
-            Text("�?�?�?�?�? �?�?�?���?���?�?")
+            Text("سياسة الخصوصية")
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
@@ -195,7 +190,7 @@ fun ProfileScreen(
                     context.startActivity(
                         Intent(
                             Intent.ACTION_SENDTO,
-                            Uri.parse("mailto:san3a.ncr@gmail.com?subject=���?�? �?���? �?�?�?�?")
+                            Uri.parse("mailto:san3a.ncr@gmail.com?subject=طلب حذف حساب")
                         )
                     )
                 }
@@ -204,7 +199,7 @@ fun ProfileScreen(
                 .fillMaxWidth()
                 .height(48.dp)
         ) {
-            Text("���?�? �?���? �?�?�?�?�?�?")
+            Text("طلب حذف الحساب")
         }
 
         Spacer(Modifier.height(8.dp))
@@ -219,7 +214,7 @@ fun ProfileScreen(
             if (deleteBusy) {
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             } else {
-                Text("�?���? �?�?�?�?�?�?")
+                Text("حذف الحساب")
             }
         }
         if (!deleteError.isNullOrBlank()) {
@@ -241,15 +236,15 @@ fun ProfileScreen(
         ) {
             Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
             Spacer(Modifier.size(8.dp))
-            Text("�?�?�?�?�? �?�?�?�?�?�?")
+            Text("تسجيل الخروج")
         }
         Spacer(Modifier.height(16.dp))
 
         if (showDeleteDialog) {
             AlertDialog(
                 onDismissRequest = { if (!deleteBusy) showDeleteDialog = false },
-                title = { Text("�?���? �?�?�?�?�?�?") },
-                text = { Text("�?�?�?�? �?���? �?�?�?�?�? �?�?�?�?�?�?�?�?. �?�? ��?�? �?�?��?�?�?") },
+                title = { Text("حذف الحساب") },
+                text = { Text("سيتم حذف حسابك وبياناتك. هل أنت متأكد؟") },
                 confirmButton = {
                     TextButton(
                         enabled = !deleteBusy,
@@ -257,10 +252,10 @@ fun ProfileScreen(
                             showDeleteDialog = false
                             onDeleteAccount()
                         }
-                    ) { Text("�?���?") }
+                    ) { Text("حذف") }
                 },
                 dismissButton = {
-                    TextButton(enabled = !deleteBusy, onClick = { showDeleteDialog = false }) { Text("�?�?�?�?�?") }
+                    TextButton(enabled = !deleteBusy, onClick = { showDeleteDialog = false }) { Text("إلغاء") }
                 }
             )
         }
@@ -280,7 +275,7 @@ private fun InfoRow(label: String, value: String) {
             modifier = Modifier.weight(1f)
         )
         Text(
-            text = value.ifBlank { "�??" },
+            text = value.ifBlank { "—" },
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.SemiBold
