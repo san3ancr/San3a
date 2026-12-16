@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.WorkOutline
 import androidx.compose.material3.Card
@@ -31,6 +32,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
@@ -239,6 +241,7 @@ private fun CraftsmanCard(
     onCall: () -> Unit,
     onWhatsApp: () -> Unit
 ) {
+    val context = LocalContext.current
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -306,7 +309,26 @@ private fun CraftsmanCard(
                     }
                     RatingLine(ratingAvg = profile.ratingAvg, count = profile.ratingCount)
                 }
-                AvailabilityBadge(available = profile.available)
+                Column(horizontalAlignment = Alignment.End) {
+                    AvailabilityBadge(available = profile.available)
+                    IconButton(onClick = {
+                        val link = "https://san3a-ebon.vercel.app/detail/${profile.uid}"
+                        val text = "شاهد ملف ${profile.name} (${profile.craft}) على صنعة:\n$link"
+                        val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(android.content.Intent.EXTRA_TEXT, text)
+                        }
+                        runCatching {
+                            context.startActivity(android.content.Intent.createChooser(shareIntent, "مشاركة الملف"))
+                        }
+                    }) {
+                        Icon(
+                            imageVector = Icons.Filled.Share,
+                            contentDescription = "مشاركة الملف",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
