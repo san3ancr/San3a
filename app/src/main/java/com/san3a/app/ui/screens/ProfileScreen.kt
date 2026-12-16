@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -123,6 +124,30 @@ fun ProfileScreen(
             Icon(Icons.Filled.Edit, contentDescription = null)
             Spacer(Modifier.size(8.dp))
             Text("تعديل الحساب")
+        }
+
+        if (profile.isCraftsman) {
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = {
+                    val link = "https://san3a-ebon.vercel.app/detail/${profile.uid}"
+                    val text = "شاهد ملف ${profile.name} (${profile.craft}) على صنعة:\n$link"
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, text)
+                    }
+                    runCatching {
+                        context.startActivity(Intent.createChooser(shareIntent, "مشاركة الملف"))
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Icon(Icons.Filled.Share, contentDescription = null)
+                Spacer(Modifier.size(8.dp))
+                Text("مشاركة الملف")
+            }
         }
 
         Spacer(Modifier.height(16.dp))
