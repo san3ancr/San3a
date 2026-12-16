@@ -5,6 +5,8 @@ export interface UserProfile {
   name: string;
   phone: string;
   whatsapp: string;
+  phoneKey?: string;
+  whatsappKey?: string;
   role: UserRole;
   craft: string;
   region: string;
@@ -119,17 +121,21 @@ export const WILAYAS: Wilaya[] = [
 
 export const REGIONS = WILAYAS.map((w) => w.name);
 
-export function formatWhatsappUrl(raw: string): string {
-  let digits = raw.replace(/[^0-9]/g, '');
+export function normalizePhoneKey(raw: string): string {
+  let digits = (raw || '').replace(/[^0-9]/g, '');
   if (digits.startsWith('00213')) digits = digits.slice(2);
   else if (digits.startsWith('00')) digits = digits.slice(2);
-  if (digits.length === 10 && digits.startsWith('0')) {
-    digits = `213${digits.slice(1)}`;
-  }
-  if (digits.length === 9 && /^[567]/.test(digits)) {
-    digits = `213${digits}`;
-  }
-  // A missing/invalid number should not produce a broken wa.me link.
+  if (digits.length === 10 && digits.startsWith('0')) digits = `213${digits.slice(1)}`;
+  if (digits.length === 9 && /^[567]/.test(digits)) digits = `213${digits}`;
+  // Algerian mobile numbers normalize to 213 + 9 digits.
+  if (/^213[567]\d{8}$/.test(digits)) return digits;
+  // Fallback: accept plausible international numbers.
+  if (digits.length >= 8 && digits.length <= 15) return digits;
+  return '';
+}
+
+export function formatWhatsappUrl(raw: string): string {
+  const digits = normalizePhoneKey(raw);
   if (!digits) return '';
   return `https://wa.me/${digits}`;
 }

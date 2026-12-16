@@ -8,6 +8,7 @@ import com.san3a.app.data.LocationProvider
 import com.san3a.app.data.UserProfile
 import com.san3a.app.data.UserRepository
 import com.san3a.app.data.normalizePhone
+import com.san3a.app.data.normalizePhoneKey
 import com.san3a.app.data.UserRole
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -104,6 +105,16 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val whatsapp = current.whatsapp.ifBlank { phone }
+        val phoneKey = normalizePhoneKey(phone)
+        val whatsappKey = normalizePhoneKey(whatsapp)
+        if (phoneKey.isBlank()) {
+            _ui.value = current.copy(error = "رقم الهاتف غير صالح")
+            return
+        }
+        if (whatsappKey.isBlank()) {
+            _ui.value = current.copy(error = "رقم واتساب غير صالح")
+            return
+        }
 
         _ui.value = current.copy(saving = true, error = null)
         viewModelScope.launch {
@@ -113,6 +124,8 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
                     name = current.name.trim(),
                     phone = phone,
                     whatsapp = whatsapp,
+                    phoneKey = phoneKey,
+                    whatsappKey = whatsappKey,
                     role = current.role.value,
                     craft = if (current.role == UserRole.CRAFTSMAN) current.craft else "",
                     region = if (current.role == UserRole.CRAFTSMAN) current.region else "",
@@ -124,7 +137,12 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
                 repo.saveProfile(profile)
                 _ui.value = _ui.value.copy(saving = false, error = null)
             } catch (e: Exception) {
-                _ui.value = _ui.value.copy(saving = false, error = e.localizedMessage ?: "حدث خطأ أثناء الحفظ")
+                val message = if (e.message == "duplicate-contact") {
+                    "رقم الهاتف أو واتساب مستخدم بالفعل في حساب آخر."
+                } else {
+                    e.localizedMessage ?: "حدث خطأ أثناء الحفظ"
+                }
+                _ui.value = _ui.value.copy(saving = false, error = message)
             }
         }
     }

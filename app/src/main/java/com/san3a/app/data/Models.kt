@@ -15,6 +15,8 @@ data class UserProfile(
     val name: String = "",
     val phone: String = "",
     val whatsapp: String = "",
+    val phoneKey: String = "",
+    val whatsappKey: String = "",
     val role: String = UserRole.CUSTOMER.value,
     val craft: String = "",
     val region: String = "",

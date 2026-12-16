@@ -25,21 +25,60 @@ service cloud.firestore {
         && d.get('available', true) is bool;
     }
 
+    function validKey(d, key) {
+      return d.get(key, '') is string && d.get(key, '').size() <= 20;
+    }
+
+    function contactKeyFree(key) {
+      return key == '' || !exists(/databases/$(database)/documents/contactKeys/$(key));
+    }
+
+    function contactKeyOwnedBy(key, uid) {
+      return key == '' || get(/databases/$(database)/documents/contactKeys/$(key)).data.uid == uid;
+    }
+
+    // One document per normalized phone/WhatsApp number. The document id is
+    // the normalized key; ownership prevents a user from stealing another
+    // account's reservation.
+    match /contactKeys/{key} {
+      allow read: if signedIn();
+      allow create, update: if isOwner(request.resource.data.get('uid', ''))
+        && request.resource.data.get('key', '') == key;
+      allow delete: if signedIn()
+        && resource.data.uid == request.auth.uid;
+    }
+
     match /users/{uid} {
       allow read: if signedIn();
 
       // New profiles start neutral. Later changes to rating fields are made
       // only by the trusted Cloud Function, never by the client.
+      // Contact keys are unique reservations created in the same transaction
+      // as the profile, so one number cannot be used by two accounts.
       allow create: if isOwner(uid)
         && request.resource.data.get('uid', '') == uid
         && validEditable(request.resource.data)
+        && validKey(request.resource.data, 'phoneKey')
+        && validKey(request.resource.data, 'whatsappKey')
+        && contactKeyFree(request.resource.data.get('phoneKey', ''))
+        && contactKeyFree(request.resource.data.get('whatsappKey', ''))
         && request.resource.data.get('createdAt', 0) is int
         && request.resource.data.get('ratingSum', 0) == 0
         && request.resource.data.get('ratingCount', 0) == 0;
 
-      // Users may edit only their own editable profile fields.
+      // Users may edit only their own editable profile fields. A contact key
+      // may be changed only when the old reservation belongs to this account
+      // and the new one is free (or already owned by this account).
       allow update: if isOwner(uid)
         && validEditable(request.resource.data)
+        && validKey(request.resource.data, 'phoneKey')
+        && validKey(request.resource.data, 'whatsappKey')
+        && contactKeyOwnedBy(resource.data.get('phoneKey', ''), uid)
+        && contactKeyOwnedBy(resource.data.get('whatsappKey', ''), uid)
+        && (request.resource.data.get('phoneKey', '') == resource.data.get('phoneKey', '')
+            || contactKeyFree(request.resource.data.get('phoneKey', '')))
+        && (request.resource.data.get('whatsappKey', '') == resource.data.get('whatsappKey', '')
+            || contactKeyFree(request.resource.data.get('whatsappKey', '')))
         && !request.resource.data.diff(resource.data).affectedKeys()
           .hasAny(['uid', 'createdAt', 'ratingSum', 'ratingCount', 'latitude', 'longitude', 'fcmToken']);
 

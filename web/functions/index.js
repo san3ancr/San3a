@@ -50,11 +50,25 @@ async function deleteCollection(collectionRef, batchSize = 200) {
 
 async function deleteUserDocument(uid) {
   const userRef = db.collection('users').doc(uid);
+  const profile = await userRef.get();
+  const keys = profile.exists
+    ? Array.from(new Set([profile.get('phoneKey'), profile.get('whatsappKey')].filter((key) => typeof key === 'string' && key.length > 0)))
+    : [];
+
   const subcollections = await userRef.listCollections();
   for (const collectionRef of subcollections) {
     await deleteCollection(collectionRef);
   }
   await userRef.delete();
+
+  // Release number reservations only if they still point to this account.
+  for (const key of keys) {
+    await db.runTransaction(async (tx) => {
+      const keyRef = db.collection('contactKeys').doc(key);
+      const snap = await tx.get(keyRef);
+      if (snap.exists && snap.get('uid') === uid) tx.delete(keyRef);
+    });
+  }
 }
 
 // Deletes Auth user and Firestore data together, so no half-deleted account

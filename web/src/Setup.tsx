@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { useAuth } from './auth';
 import Navbar from './components/Navbar';
 import { db } from './firestore';
-import { CRAFT_ITEMS, WILAYAS } from './types';
+import { CRAFT_ITEMS, WILAYAS, normalizePhoneKey } from './types';
 import type { UserProfile, UserRole } from './types';
 
 export default function Setup({ isEdit = false }: { isEdit?: boolean }) {
@@ -23,81 +23,103 @@ export default function Setup({ isEdit = false }: { isEdit?: boolean }) {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!user) return;
-    if (!name.trim()) {
-      setError('أدخل الاسم الكامل');
-      return;
-    }
-    const authPhone = user.phoneNumber || '';
-    const finalPhone = authPhone || phone;
-    if (!finalPhone.trim()) {
-      setError('أدخل رقم الهاتف');
-      return;
-    }
-    if (role === 'craftsman' && !craft) {
-      setError('اختر الصنعة أو المهنة');
-      return;
-    }
-    if (role === 'craftsman' && !wilaya) {
-      setError('اختر ولاية العمل');
-      return;
-    }
+    if (!name.trim()) { setError('أدخل الاسم'); return; }
+    if (role === 'craftsman' && !craft) { setError('اختر الحرفة'); return; }
+    if (role === 'craftsman' && !wilaya) { setError('اختر الولاية'); return; }
+
+    const phoneValue = phone.trim();
+    const whatsappValue = (whatsapp || phone).trim();
+    const phoneKey = normalizePhoneKey(phoneValue);
+    const whatsappKey = normalizePhoneKey(whatsappValue);
+    if (phoneValue && !phoneKey) { setError('رقم الهاتف غير صالح'); return; }
+    if (whatsappValue && !whatsappKey) { setError('رقم واتساب غير صالح'); return; }
 
     setSaving(true);
     setError(null);
-
     try {
+      const now = Date.now();
       const ref = doc(db, 'users', user.uid);
-      const snap = await getDoc(ref);
+      const keysToClaim = Array.from(new Set([phoneKey, whatsappKey].filter(Boolean)));
 
-      if (!snap.exists()) {
-        // First-time profile: create with neutral/server-owned defaults.
-        const newProfile: UserProfile = {
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(ref);
+        const current = snap.exists() ? (snap.data() as Partial<UserProfile>) : null;
+
+        // Read key docs first (Firestore transaction rule: reads before writes).
+        const keyRefs = keysToClaim.map((key) => ({ key, ref: doc(db, 'contactKeys', key) }));
+        const keySnaps = [] as { key: string; ref: ReturnType<typeof doc>; snap: Awaited<ReturnType<typeof tx.get>> }[];
+        for (const k of keyRefs) {
+          keySnaps.push({ ...k, snap: await tx.get(k.ref) });
+        }
+        for (const k of keySnaps) {
+          const owner = k.snap.exists() ? (k.snap.data() as { uid?: string }).uid : null;
+          if (owner && owner !== user.uid) {
+            throw new Error('duplicate-contact');
+          }
+        }
+
+        const oldKeys = Array.from(new Set([current?.phoneKey, current?.whatsappKey].filter((v): v is string => typeof v === 'string' && v.length > 0)));
+        const newKeySet = new Set(keysToClaim);
+
+        const base = {
           uid: user.uid,
           name: name.trim(),
-          phone: finalPhone.trim(),
-          whatsapp: (whatsapp || finalPhone).trim(),
+          phone: phoneValue,
+          whatsapp: whatsappValue,
+          phoneKey: phoneKey || '',
+          whatsappKey: whatsappKey || '',
           role,
           craft: role === 'craftsman' ? craft : '',
           region: role === 'craftsman' ? wilaya : '',
-          available: true,
-          createdAt: Date.now(),
-          ratingSum: 0,
-          ratingCount: 0,
-          latitude: 0,
-          longitude: 0,
-          bio: role === 'craftsman' ? bio.trim() : '',
+          bio: bio.trim(),
         };
-        await setDoc(ref, newProfile);
-      } else {
-        // Existing profile: update only user-editable fields so Firestore rules
-        // can reject tampering with ratings/ownership/server-owned fields.
-        const server = snap.data() as Partial<UserProfile>;
-        await setDoc(
-          ref,
-          {
-            name: name.trim(),
-            phone: finalPhone.trim(),
-            whatsapp: (whatsapp || finalPhone).trim(),
-            role,
-            craft: role === 'craftsman' ? craft : '',
-            region: role === 'craftsman' ? wilaya : '',
-            available: server.available ?? profile?.available ?? true,
-            bio: role === 'craftsman' ? bio.trim() : '',
-          },
-          { merge: true }
-        );
-      }
+
+        if (current) {
+          tx.set(ref, {
+            ...base,
+            available: typeof current.available === 'boolean' ? current.available : (profile?.available ?? true),
+            createdAt: typeof current.createdAt === 'number' ? current.createdAt : (profile?.createdAt ?? now),
+            ratingSum: typeof current.ratingSum === 'number' ? current.ratingSum : (profile?.ratingSum ?? 0),
+            ratingCount: typeof current.ratingCount === 'number' ? current.ratingCount : (profile?.ratingCount ?? 0),
+            latitude: typeof current.latitude === 'number' ? current.latitude : (profile?.latitude ?? 0),
+            longitude: typeof current.longitude === 'number' ? current.longitude : (profile?.longitude ?? 0),
+          }, { merge: false });
+        } else {
+          const newProfile: UserProfile = {
+            ...base,
+            available: true,
+            createdAt: now,
+            ratingSum: 0,
+            ratingCount: 0,
+            latitude: 0,
+            longitude: 0,
+          };
+          tx.set(ref, newProfile);
+        }
+
+        for (const k of keySnaps) {
+          tx.set(k.ref, { uid: user.uid, key: k.key, updatedAt: serverTimestamp() }, { merge: true });
+        }
+        for (const oldKey of oldKeys) {
+          if (!newKeySet.has(oldKey)) {
+            tx.delete(doc(db, 'contactKeys', oldKey));
+          }
+        }
+      });
 
       clearPendingRole();
       await refreshProfile();
       navigate(isEdit ? '/profile' : '/', { replace: true });
-    } catch (err: any) {
-      console.error('profile save error', err);
-      const code = err?.code as string | undefined;
-      if (code === 'permission-denied') {
-        setError('لا تملك صلاحية حفظ هذه البيانات. تأكد من تسجيل الدخول، وإذا استمرت المشكلة فالقواعد على الخادم تحتاج نشر التحديثات.');
+    } catch (err) {
+      console.error(err);
+      const message = err instanceof Error ? err.message : '';
+      const code = (err as { code?: string })?.code;
+      if (message === 'duplicate-contact') {
+        setError('رقم الهاتف أو واتساب مستخدم بالفعل في حساب آخر.');
+      } else if (code === 'permission-denied') {
+        setError('لا تملك صلاحية حفظ هذه البيانات. تأكد من تسجيل الدخول بالحساب الصحيح وأن قواعد Firestore المنشورة محدثة.');
       } else {
-        setError(err?.message || 'تعذّر الحفظ، حاول مرة أخرى');
+        setError('حدث خطأ، حاول مرة أخرى');
       }
     } finally {
       setSaving(false);

@@ -4,6 +4,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Transaction
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -65,32 +66,72 @@ class UserRepository {
 
     suspend fun saveProfile(profile: UserProfile) {
         val docRef = users.document(profile.uid)
-        val existing = docRef.get().await()
-        val data = mutableMapOf<String, Any?>(
-            "uid" to profile.uid,
-            "name" to profile.name,
-            "phone" to profile.phone,
-            "whatsapp" to profile.whatsapp,
-            "role" to profile.role,
-            "craft" to profile.craft,
-            "region" to profile.region,
-            "available" to profile.available,
-            "latitude" to profile.latitude,
-            "longitude" to profile.longitude
-        )
+        val keysToClaim = listOf(profile.phoneKey, profile.whatsappKey).filter { it.isNotBlank() }.distinct()
+        val keyRefs = keysToClaim.associateWith { db.collection("contactKeys").document(it) }
 
-        if (existing.exists()) {
-            // Preserve server/derived fields; never overwrite them from client.
-            val createdAt = existing.getLong("createdAt")
-            if (createdAt != null) data["createdAt"] = createdAt
-        } else {
-            data["createdAt"] = if (profile.createdAt > 0L) profile.createdAt else System.currentTimeMillis()
-            data["ratingSum"] = 0L
-            data["ratingCount"] = 0L
-        }
+        db.runTransaction { tx: Transaction ->
+            val existing = tx.get(docRef)
+            if (existing.exists()) {
+                val oldKeys = listOfNotNull(
+                    existing.getString("phoneKey"),
+                    existing.getString("whatsappKey")
+                ).filter { it.isNotBlank() }.distinct()
 
-        // Merge so fields not managed here (e.g. fcmToken, server-managed ratings) are preserved.
-        docRef.set(data, SetOptions.merge()).await()
+                for (oldKey in oldKeys) {
+                    if (oldKey !in keyRefs) {
+                        val oldKeyRef = db.collection("contactKeys").document(oldKey)
+                        val owner = tx.get(oldKeyRef).getString("uid")
+                        if (owner == profile.uid) tx.delete(oldKeyRef)
+                    }
+                }
+            }
+
+            for ((_, keyRef) in keyRefs) {
+                val owner = tx.get(keyRef).getString("uid")
+                if (!owner.isNullOrBlank() && owner != profile.uid) {
+                    throw IllegalStateException("duplicate-contact")
+                }
+            }
+
+            val data = mutableMapOf<String, Any?>(
+                "uid" to profile.uid,
+                "name" to profile.name,
+                "phone" to profile.phone,
+                "whatsapp" to profile.whatsapp,
+                "phoneKey" to profile.phoneKey,
+                "whatsappKey" to profile.whatsappKey,
+                "role" to profile.role,
+                "craft" to profile.craft,
+                "region" to profile.region,
+                "available" to profile.available,
+                "latitude" to profile.latitude,
+                "longitude" to profile.longitude
+            )
+
+            if (existing.exists()) {
+                // Preserve server/derived fields; never overwrite them from client.
+                val createdAt = existing.getLong("createdAt")
+                if (createdAt != null) data["createdAt"] = createdAt
+            } else {
+                data["createdAt"] = if (profile.createdAt > 0L) profile.createdAt else System.currentTimeMillis()
+                data["ratingSum"] = 0L
+                data["ratingCount"] = 0L
+            }
+
+            // Merge so fields not managed here (e.g. fcmToken, server-managed ratings) are preserved.
+            tx.set(docRef, data, SetOptions.merge())
+            for ((_, keyRef) in keyRefs) {
+                tx.set(
+                    keyRef,
+                    mapOf(
+                        "uid" to profile.uid,
+                        "key" to keyRef.id
+                    ),
+                    SetOptions.merge()
+                )
+            }
+            null
+        }.await()
     }
 
     suspend fun updateAvailability(uid: String, available: Boolean) {
