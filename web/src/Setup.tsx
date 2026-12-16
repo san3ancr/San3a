@@ -4,7 +4,7 @@ import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { useAuth } from './auth';
 import Navbar from './components/Navbar';
 import { db } from './firestore';
-import { CRAFT_ITEMS, WILAYAS, normalizePhoneKey } from './types';
+import { CRAFT_ITEMS, WILAYAS, EXPERIENCE_OPTIONS, normalizePhoneKey } from './types';
 import type { UserProfile, UserRole } from './types';
 
 export default function Setup({ isEdit = false }: { isEdit?: boolean }) {
@@ -16,6 +16,7 @@ export default function Setup({ isEdit = false }: { isEdit?: boolean }) {
   const [whatsapp, setWhatsapp] = useState(profile?.whatsapp || '');
   const [craft, setCraft] = useState(profile?.craft || '');
   const [wilaya, setWilaya] = useState(profile?.region || '');
+  const [experienceYears, setExperienceYears] = useState(profile?.experienceYears ?? 0);
   const [bio, setBio] = useState(profile?.bio || '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +72,7 @@ export default function Setup({ isEdit = false }: { isEdit?: boolean }) {
           role,
           craft: role === 'craftsman' ? craft : '',
           region: role === 'craftsman' ? wilaya : '',
+          experienceYears: role === 'craftsman' ? experienceYears : 0,
           bio: bio.trim(),
         };
 
@@ -223,6 +225,20 @@ export default function Setup({ isEdit = false }: { isEdit?: boolean }) {
                     {WILAYAS.map((w) => (
                       <option key={w.code} value={w.name}>
                         {w.code} - {w.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="field">
+                  <span>سنوات الخبرة</span>
+                  <select
+                    value={experienceYears}
+                    onChange={(e) => setExperienceYears(Number(e.target.value))}
+                  >
+                    {EXPERIENCE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
                       </option>
                     ))}
                   </select>

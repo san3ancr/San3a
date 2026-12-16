@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.san3a.app.data.ExperienceOptions
 import com.san3a.app.data.Review
 import com.san3a.app.data.UserProfile
 import com.san3a.app.data.UserRepository
@@ -122,6 +123,12 @@ fun CraftsmanDetailScreen(
                     DetailRow(icon = { Icon(Icons.Filled.Badge, null) }, label = "الحرفة", value = profile.craft)
                     Spacer(Modifier.height(8.dp))
                     DetailRow(icon = { Icon(Icons.Filled.LocationOn, null) }, label = "المنطقة", value = profile.region)
+                    Spacer(Modifier.height(8.dp))
+                    DetailRow(
+                        icon = { Icon(Icons.Filled.Badge, null) },
+                        label = "الخبرة",
+                        value = ExperienceOptions.label(profile.experienceYears)
+                    )
                     Spacer(Modifier.height(8.dp))
                     DetailRow(icon = { Icon(Icons.Filled.Phone, null) }, label = "الهاتف", value = profile.phone)
                 }

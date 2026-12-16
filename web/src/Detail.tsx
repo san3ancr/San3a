@@ -4,7 +4,7 @@ import { doc, collection, query, orderBy, onSnapshot, setDoc } from 'firebase/fi
 import { db } from './firestore';
 import { useAuth } from './auth';
 import Navbar from './components/Navbar';
-import { formatWhatsappUrl, formatWilayaLabel } from './types';
+import { formatExperienceLabel, formatWhatsappUrl, formatWilayaLabel } from './types';
 import type { UserProfile, Review } from './types';
 
 export default function Detail() {
@@ -143,7 +143,8 @@ export default function Detail() {
 
           <h2>{p.name}</h2>
           <p className="craft-line">
-            <strong>{p.craft}</strong> • ولاية {formatWilayaLabel(p.region)}
+            <strong>{p.craft}</strong> • {formatExperienceLabel(p.experienceYears)} • ولاية{' '}
+            {formatWilayaLabel(p.region)}
           </p>
           {p.bio && <p className="bio-full">{p.bio}</p>}
           <p className="rating">

@@ -22,11 +22,18 @@ service cloud.firestore {
         && validText(d, 'craft', 80)
         && validText(d, 'region', 80)
         && validText(d, 'bio', 220)
+        && validExperience(d)
         && d.get('available', true) is bool;
     }
 
     function validKey(d, key) {
       return d.get(key, '') is string && d.get(key, '').size() <= 20;
+    }
+
+    function validExperience(d) {
+      return d.get('experienceYears', 0) is int
+        && d.get('experienceYears', 0) >= 0
+        && d.get('experienceYears', 0) <= 50;
     }
 
     function contactKeyFree(key) {

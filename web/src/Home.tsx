@@ -4,7 +4,7 @@ import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { db } from './firestore';
 import Navbar from './components/Navbar';
 import type { UserProfile } from './types';
-import { CRAFT_ITEMS, formatWhatsappUrl, formatWilayaLabel, WILAYAS } from './types';
+import { CRAFT_ITEMS, formatExperienceLabel, formatWhatsappUrl, formatWilayaLabel, WILAYAS } from './types';
 
 export default function Home() {
   const navigate = useNavigate();
@@ -175,7 +175,8 @@ export default function Home() {
                 <div className="info">
                   <h3>{p.name}</h3>
                   <p className="craft-line">
-                    <strong>{p.craft}</strong> • ولاية {formatWilayaLabel(p.region)}
+                    <strong>{p.craft}</strong> • {formatExperienceLabel(p.experienceYears)} • ولاية{' '}
+                    {formatWilayaLabel(p.region)}
                   </p>
                   {p.bio && <p className="bio-snippet">{p.bio}</p>}
                   <p className="rating">

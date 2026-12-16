@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.san3a.app.data.ExperienceOptions
 import com.san3a.app.data.UserProfile
 
 @Composable
@@ -124,6 +125,8 @@ fun ProfileScreen(
                     InfoRow("�?�?�?�?�?�?", profile.craft)
                     Spacer(Modifier.height(10.dp))
                     InfoRow("�?�?�?�?���?�?", profile.region)
+                    Spacer(Modifier.height(10.dp))
+                    InfoRow("سنوات الخبرة", ExperienceOptions.label(profile.experienceYears))
                     Spacer(Modifier.height(10.dp))
                     InfoRow("�?�?�?�?�?�?", profile.phone)
                     if (profile.whatsapp.isNotBlank()) {

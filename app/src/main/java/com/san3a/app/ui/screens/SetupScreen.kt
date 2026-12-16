@@ -48,6 +48,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.san3a.app.data.Crafts
+import com.san3a.app.data.ExperienceOptions
 import com.san3a.app.data.Regions
 import com.san3a.app.data.UserRole
 import com.san3a.app.ui.WhatsAppIcon
@@ -63,6 +64,7 @@ fun SetupScreen(
     onWhatsapp: (String) -> Unit,
     onCraft: (String) -> Unit,
     onRegion: (String) -> Unit,
+    onExperienceYears: (Long) -> Unit,
     onCaptureLocation: () -> Unit,
     onSave: () -> Unit
 ) {
@@ -181,6 +183,13 @@ fun SetupScreen(
                 value = ui.region,
                 options = Regions.list,
                 onSelect = onRegion
+            )
+            Spacer(Modifier.height(12.dp))
+            DropdownField(
+                label = "سنوات الخبرة",
+                value = ExperienceOptions.label(ui.experienceYears),
+                options = ExperienceOptions.years.map { ExperienceOptions.label(it) },
+                onSelect = { label -> onExperienceYears(ExperienceOptions.fromLabel(label)) }
             )
             Spacer(Modifier.height(12.dp))
             OutlinedButton(

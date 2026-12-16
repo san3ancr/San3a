@@ -51,6 +51,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import com.san3a.app.data.Crafts
+import com.san3a.app.data.ExperienceOptions
 import com.san3a.app.data.Regions
 import com.san3a.app.data.UserProfile
 import com.san3a.app.data.formatDistance
@@ -275,7 +276,7 @@ private fun CraftsmanCard(
                         )
                         Spacer(Modifier.size(4.dp))
                         Text(
-                            text = profile.craft,
+                            text = "${profile.craft} • ${ExperienceOptions.label(profile.experienceYears)}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

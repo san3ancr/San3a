@@ -4,7 +4,7 @@ import { doc, updateDoc } from 'firebase/firestore';
 import { useAuth } from './auth';
 import Navbar from './components/Navbar';
 import { db } from './firestore';
-import { formatWilayaLabel } from './types';
+import { formatExperienceLabel, formatWilayaLabel } from './types';
 
 export default function Profile() {
   const { profile, signOut, refreshProfile } = useAuth();
@@ -45,6 +45,9 @@ export default function Profile() {
                 </p>
                 <p>
                   <strong>ولاية العمل:</strong> {formatWilayaLabel(profile.region)}
+                </p>
+                <p>
+                  <strong>سنوات الخبرة:</strong> {formatExperienceLabel(profile.experienceYears)}
                 </p>
                 {profile.bio && (
                   <p>

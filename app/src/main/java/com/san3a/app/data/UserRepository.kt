@@ -103,6 +103,7 @@ class UserRepository {
                 "role" to profile.role,
                 "craft" to profile.craft,
                 "region" to profile.region,
+                "experienceYears" to profile.experienceYears,
                 "available" to profile.available,
                 "latitude" to profile.latitude,
                 "longitude" to profile.longitude

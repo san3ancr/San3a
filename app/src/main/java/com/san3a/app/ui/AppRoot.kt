@@ -113,6 +113,7 @@ private fun SetupFlow(phone: String) {
         onWhatsapp = vm::onWhatsapp,
         onCraft = vm::onCraft,
         onRegion = vm::onRegion,
+        onExperienceYears = vm::onExperienceYears,
         onCaptureLocation = vm::captureLocation,
         onSave = vm::save
     )

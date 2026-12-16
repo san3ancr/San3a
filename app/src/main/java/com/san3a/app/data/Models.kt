@@ -24,6 +24,7 @@ data class UserProfile(
     val createdAt: Long = 0L,
     val ratingSum: Long = 0L,
     val ratingCount: Long = 0L,
+    val experienceYears: Long = 0L,
     val latitude: Double = 0.0,
     val longitude: Double = 0.0
 ) {
@@ -33,6 +34,22 @@ data class UserProfile(
         get() = if (ratingCount > 0) ratingSum.toDouble() / ratingCount.toDouble() else 0.0
 
     val hasLocation: Boolean get() = latitude != 0.0 || longitude != 0.0
+}
+
+object ExperienceOptions {
+    val years: List<Long> = (0..20).map { it.toLong() } + 21L
+
+    fun label(value: Long): String = when (value) {
+        0L -> "أقل من سنة"
+        1L -> "سنة واحدة"
+        2L -> "سنتان"
+        21L -> "أكثر من 20 سنة"
+        in 3L..20L -> "$value سنوات"
+        else -> "$value سنة"
+    }
+
+    fun fromLabel(label: String): Long =
+        years.firstOrNull { label(it) == label } ?: 0L
 }
 
 data class Review(

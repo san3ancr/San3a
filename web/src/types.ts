@@ -14,6 +14,7 @@ export interface UserProfile {
   createdAt: number;
   ratingSum: number;
   ratingCount: number;
+  experienceYears?: number;
   latitude: number;
   longitude: number;
   bio?: string;
@@ -120,6 +121,22 @@ export const WILAYAS: Wilaya[] = [
 ];
 
 export const REGIONS = WILAYAS.map((w) => w.name);
+
+export const EXPERIENCE_OPTIONS: { value: number; label: string }[] = [
+  { value: 0, label: 'أقل من سنة' },
+  { value: 1, label: 'سنة واحدة' },
+  { value: 2, label: 'سنتان' },
+  ...Array.from({ length: 18 }, (_, i) => {
+    const value = i + 3;
+    return { value, label: `${value} سنوات` };
+  }),
+  { value: 21, label: 'أكثر من 20 سنة' },
+];
+
+export function formatExperienceLabel(years?: number): string {
+  const value = typeof years === 'number' && years >= 0 ? years : 0;
+  return EXPERIENCE_OPTIONS.find((option) => option.value === value)?.label || `${value} سنة`;
+}
 
 export function normalizePhoneKey(raw: string): string {
   let digits = (raw || '').replace(/[^0-9]/g, '');

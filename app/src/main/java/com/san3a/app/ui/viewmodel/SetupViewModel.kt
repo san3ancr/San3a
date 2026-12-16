@@ -22,6 +22,7 @@ data class SetupUiState(
     val whatsapp: String = "",
     val craft: String = "",
     val region: String = "",
+    val experienceYears: Long = 0L,
     val latitude: Double = 0.0,
     val longitude: Double = 0.0,
     val saving: Boolean = false,
@@ -61,6 +62,10 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onRegion(value: String) {
         _ui.value = _ui.value.copy(region = value, error = null)
+    }
+
+    fun onExperienceYears(value: Long) {
+        _ui.value = _ui.value.copy(experienceYears = value, error = null)
     }
 
     fun captureLocation() {
@@ -129,6 +134,7 @@ class SetupViewModel(application: Application) : AndroidViewModel(application) {
                     role = current.role.value,
                     craft = if (current.role == UserRole.CRAFTSMAN) current.craft else "",
                     region = if (current.role == UserRole.CRAFTSMAN) current.region else "",
+                    experienceYears = if (current.role == UserRole.CRAFTSMAN) current.experienceYears else 0L,
                     available = true,
                     createdAt = System.currentTimeMillis(),
                     latitude = current.latitude,
