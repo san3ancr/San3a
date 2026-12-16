@@ -39,11 +39,9 @@ import com.san3a.app.data.UserRepository
 import com.san3a.app.ui.screens.CraftsmanDetailScreen
 import com.san3a.app.ui.screens.HomeScreen
 import com.san3a.app.ui.screens.LoginScreen
-import com.san3a.app.ui.screens.OtpScreen
 import com.san3a.app.ui.screens.ProfileScreen
 import com.san3a.app.ui.screens.SetupScreen
 import com.san3a.app.ui.screens.SplashScreen
-import com.san3a.app.ui.viewmodel.AuthStep
 import com.san3a.app.ui.viewmodel.AuthViewModel
 import com.san3a.app.ui.viewmodel.HomeViewModel
 import com.san3a.app.ui.viewmodel.ProfileViewModel
@@ -70,34 +68,15 @@ fun AppRoot() {
 @Composable
 private fun AuthFlow() {
     val vm: AuthViewModel = viewModel()
-    val step by vm.step.collectAsStateWithLifecycle()
-    val phone by vm.phone.collectAsStateWithLifecycle()
-    val code by vm.code.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
     val activity = LocalContext.current.findActivity()
 
-    when (step) {
-        AuthStep.PHONE -> LoginScreen(
-            phone = phone,
-            busy = busy,
-            error = error,
-            onPhoneChange = vm::onPhoneChange,
-            onSubmitPhone = { activity?.let { vm.sendCode(it) } },
-            onGoogleSignIn = { activity?.let { vm.signInWithGoogle(it) } }
-        )
-
-        AuthStep.CODE -> OtpScreen(
-            phone = phone,
-            code = code,
-            busy = busy,
-            error = error,
-            onCodeChange = vm::onCodeChange,
-            onVerify = vm::verifyCode,
-            onResend = { activity?.let { vm.sendCode(it) } },
-            onChangeNumber = vm::backToPhone
-        )
-    }
+    LoginScreen(
+        busy = busy,
+        error = error,
+        onGoogleSignIn = { activity?.let { vm.signInWithGoogle(it) } }
+    )
 }
 
 @Composable

@@ -109,8 +109,7 @@ fun SetupScreen(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = if (phone.isBlank()) "اختر نوع الحساب ثم أدخل بياناتك ورقم جوالك."
-            else "اختر نوع الحساب ثم أدخل بياناتك. رقم الدخول: $phone",
+            text = "اختر نوع الحساب ثم أدخل بياناتك ورقم جوالك.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -162,7 +161,7 @@ fun SetupScreen(
             value = ui.whatsapp,
             onValueChange = onWhatsapp,
             label = { Text("رقم الواتساب (اختياري)") },
-            placeholder = { Text("اتركه فارغًا لاستخدام رقم الدخول") },
+            placeholder = { Text("اتركه فارغًا لاستخدام رقم الجوال") },
             leadingIcon = { WhatsAppIcon(tint = MaterialTheme.colorScheme.primary) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             singleLine = true,
