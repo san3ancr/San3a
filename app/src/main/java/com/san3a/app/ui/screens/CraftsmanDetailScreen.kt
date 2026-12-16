@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.san3a.app.data.ExperienceOptions
 import com.san3a.app.data.Review
 import com.san3a.app.data.UserProfile
+import com.san3a.app.data.Wilayas
 import com.san3a.app.data.UserRepository
 import com.san3a.app.ui.ContactActions
 import com.san3a.app.ui.WhatsAppIcon
@@ -122,7 +123,7 @@ fun CraftsmanDetailScreen(
                     Spacer(Modifier.height(16.dp))
                     DetailRow(icon = { Icon(Icons.Filled.Badge, null) }, label = "الحرفة", value = profile.craft)
                     Spacer(Modifier.height(8.dp))
-                    DetailRow(icon = { Icon(Icons.Filled.LocationOn, null) }, label = "المنطقة", value = profile.region)
+                    DetailRow(icon = { Icon(Icons.Filled.LocationOn, null) }, label = "الولاية", value = Wilayas.label(profile.region))
                     Spacer(Modifier.height(8.dp))
                     DetailRow(
                         icon = { Icon(Icons.Filled.Badge, null) },

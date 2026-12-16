@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.san3a.app.data.ExperienceOptions
 import com.san3a.app.data.UserProfile
+import com.san3a.app.data.Wilayas
 
 @Composable
 fun ProfileScreen(
@@ -134,7 +135,7 @@ fun ProfileScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     InfoRow("الحرفة", profile.craft)
                     Spacer(Modifier.height(10.dp))
-                    InfoRow("المنطقة", profile.region)
+                    InfoRow("الولاية", Wilayas.label(profile.region))
                     Spacer(Modifier.height(10.dp))
                     InfoRow("سنوات الخبرة", ExperienceOptions.label(profile.experienceYears))
                     Spacer(Modifier.height(10.dp))

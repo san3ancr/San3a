@@ -52,7 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import com.san3a.app.data.Crafts
 import com.san3a.app.data.ExperienceOptions
-import com.san3a.app.data.Regions
+import com.san3a.app.data.Wilayas
 import com.san3a.app.data.UserProfile
 import com.san3a.app.data.formatDistance
 import com.san3a.app.ui.ContactActions
@@ -125,7 +125,7 @@ fun HomeScreen(
             OutlinedTextField(
                 value = query,
                 onValueChange = viewModel::onQuery,
-                placeholder = { Text("ابحث بالاسم أو الحرفة أو المنطقة") },
+                placeholder = { Text("ابحث بالاسم أو الحرفة أو الولاية") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -171,14 +171,14 @@ fun HomeScreen(
                     FilterChip(
                         selected = region == null,
                         onClick = { viewModel.setRegion(null) },
-                        label = { Text("كل المناطق") }
+                        label = { Text("كل الولايات") }
                     )
                 }
-                items(Regions.list) { item ->
+                items(Wilayas.names) { item ->
                     FilterChip(
                         selected = region == item,
                         onClick = { viewModel.setRegion(item) },
-                        label = { Text(item) }
+                        label = { Text(Wilayas.label(item)) }
                     )
                 }
             }
@@ -290,7 +290,7 @@ private fun CraftsmanCard(
                         )
                         Spacer(Modifier.size(4.dp))
                         Text(
-                            text = profile.region,
+                            text = Wilayas.label(profile.region),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.san3a.app.data.Crafts
 import com.san3a.app.data.ExperienceOptions
-import com.san3a.app.data.Regions
+import com.san3a.app.data.Wilayas
 import com.san3a.app.data.UserRole
 import com.san3a.app.ui.WhatsAppIcon
 import com.san3a.app.ui.viewmodel.SetupUiState
@@ -187,10 +187,12 @@ fun SetupScreen(
             )
             Spacer(Modifier.height(12.dp))
             DropdownField(
-                label = "منطقة العمل",
+                label = "ولاية العمل",
                 value = ui.region,
-                options = Regions.list,
-                onSelect = onRegion
+                options = Wilayas.names,
+                onSelect = onRegion,
+                optionLabel = { Wilayas.label(it) },
+                selectedLabel = if (ui.region.isBlank()) "" else Wilayas.label(ui.region)
             )
             Spacer(Modifier.height(12.dp))
             DropdownField(
@@ -294,7 +296,9 @@ private fun DropdownField(
     label: String,
     value: String,
     options: List<String>,
-    onSelect: (String) -> Unit
+    onSelect: (String) -> Unit,
+    optionLabel: (String) -> String = { it },
+    selectedLabel: String = optionLabel(value)
 ) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(
@@ -302,7 +306,7 @@ private fun DropdownField(
         onExpandedChange = { expanded = it }
     ) {
         OutlinedTextField(
-            value = value,
+            value = selectedLabel,
             onValueChange = {},
             readOnly = true,
             label = { Text(label) },
@@ -317,7 +321,7 @@ private fun DropdownField(
         ) {
             options.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(option) },
+                    text = { Text(optionLabel(option)) },
                     onClick = {
                         onSelect(option)
                         expanded = false
