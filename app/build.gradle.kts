@@ -30,6 +30,7 @@ val hasReleaseSigning = keystorePropertiesFile.exists() &&
 android {
     namespace = "com.san3a.app"
     compileSdk = 36
+    setProperty("archivesBaseName", "San3a")
 
     defaultConfig {
         applicationId = "com.san3a.app"
