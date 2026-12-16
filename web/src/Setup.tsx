@@ -121,7 +121,7 @@ export default function Setup({ isEdit = false }: { isEdit?: boolean }) {
       } else if (code === 'permission-denied') {
         setError('لا تملك صلاحية حفظ هذه البيانات. تأكد من تسجيل الدخول بالحساب الصحيح وأن قواعد Firestore المنشورة محدثة.');
       } else {
-        setError('حدث خطأ، حاول مرة أخرى');
+        setError('حدث خطأ أثناء الحفظ');
       }
     } finally {
       setSaving(false);
@@ -169,7 +169,7 @@ export default function Setup({ isEdit = false }: { isEdit?: boolean }) {
                 className={role === 'customer' ? 'role active' : 'role'}
                 onClick={() => setRole('customer')}
               >
-                🔍 زبون
+                👤 زبون
               </button>
             </div>
 
@@ -178,7 +178,7 @@ export default function Setup({ isEdit = false }: { isEdit?: boolean }) {
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="مثال: أحمد بن علي"
+                placeholder="مثال: محمد بن علي"
               />
             </label>
 
@@ -251,7 +251,7 @@ export default function Setup({ isEdit = false }: { isEdit?: boolean }) {
                     maxLength={220}
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
-                    placeholder="مثال: خبرة 8 سنوات في صيانة الكهرباء المنزلية والتجارية مع ضمان العمل..."
+                    placeholder="مثال: خبرة 8 سنوات في تركيب وتصليح التكييف..."
                   />
                 </label>
               </>
@@ -259,7 +259,7 @@ export default function Setup({ isEdit = false }: { isEdit?: boolean }) {
 
             {error && <p className="error">{error}</p>}
             <button type="submit" className="btn primary" disabled={saving}>
-              {saving ? 'جارٍ الحفظ...' : isEdit ? 'حفظ التعديلات' : 'حفظ ومتابعة'}
+              {saving ? 'جارٍ الحفظ...' : isEdit ? 'حفظ التغييرات' : 'حفظ ومتابعة'}
             </button>
           </form>
         </div>

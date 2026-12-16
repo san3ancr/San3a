@@ -87,7 +87,10 @@ service cloud.firestore {
         && (request.resource.data.get('whatsappKey', '') == resource.data.get('whatsappKey', '')
             || contactKeyFree(request.resource.data.get('whatsappKey', '')))
         && !request.resource.data.diff(resource.data).affectedKeys()
-          .hasAny(['uid', 'createdAt', 'ratingSum', 'ratingCount', 'latitude', 'longitude', 'fcmToken']);
+          .hasAny(['uid', 'createdAt', 'ratingSum', 'ratingCount'])
+        && (!('latitude' in request.resource.data) || request.resource.data.latitude is number)
+        && (!('longitude' in request.resource.data) || request.resource.data.longitude is number)
+        && (!('fcmToken' in request.resource.data) || (request.resource.data.fcmToken is string && request.resource.data.fcmToken.size() <= 4096));
 
       // Account deletion is handled by the deleteAccount Cloud Function,
       // which also removes the reviews subcollection.

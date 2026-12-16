@@ -71,23 +71,23 @@ class UserRepository {
 
         db.runTransaction { tx: Transaction ->
             val existing = tx.get(docRef)
-            if (existing.exists()) {
-                val oldKeys = listOfNotNull(
-                    existing.getString("phoneKey"),
-                    existing.getString("whatsappKey")
-                ).filter { it.isNotBlank() }.distinct()
-
-                for (oldKey in oldKeys) {
-                    if (oldKey !in keyRefs) {
-                        val oldKeyRef = db.collection("contactKeys").document(oldKey)
-                        val owner = tx.get(oldKeyRef).getString("uid")
-                        if (owner == profile.uid) tx.delete(oldKeyRef)
-                    }
-                }
+            val existingKeys = if (existing.exists()) {
+                listOfNotNull(existing.getString("phoneKey"), existing.getString("whatsappKey"))
+                    .filter { it.isNotBlank() }
+                    .distinct()
+            } else {
+                emptyList()
             }
 
-            for ((_, keyRef) in keyRefs) {
-                val owner = tx.get(keyRef).getString("uid")
+            val oldKeyRefs = existingKeys
+                .filter { it !in keyRefs.keys }
+                .map { key -> key to db.collection("contactKeys").document(key) }
+
+            // All reads must happen before writes in a transaction.
+            val oldKeyOwners = oldKeyRefs.map { (key, ref) -> Triple(key, ref, tx.get(ref).getString("uid")) }
+            val claimedKeyOwners = keyRefs.map { (key, ref) -> Triple(key, ref, tx.get(ref).getString("uid")) }
+
+            for ((_, _, owner) in claimedKeyOwners) {
                 if (!owner.isNullOrBlank() && owner != profile.uid) {
                     throw IllegalStateException("duplicate-contact")
                 }
@@ -121,15 +121,11 @@ class UserRepository {
 
             // Merge so fields not managed here (e.g. fcmToken, server-managed ratings) are preserved.
             tx.set(docRef, data, SetOptions.merge())
-            for ((_, keyRef) in keyRefs) {
-                tx.set(
-                    keyRef,
-                    mapOf(
-                        "uid" to profile.uid,
-                        "key" to keyRef.id
-                    ),
-                    SetOptions.merge()
-                )
+            for ((key, ref, _) in claimedKeyOwners) {
+                tx.set(ref, mapOf("uid" to profile.uid, "key" to key), SetOptions.merge())
+            }
+            for ((_, ref, owner) in oldKeyOwners) {
+                if (owner == profile.uid) tx.delete(ref)
             }
             null
         }.await()
