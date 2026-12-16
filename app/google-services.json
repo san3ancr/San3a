@@ -12,15 +12,41 @@
           "package_name": "com.san3a.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "673930513703-bva5l4flabg0ap23vhndtnpvtut62sf2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.san3a.app",
+            "certificate_hash": "5fdb13757e7ed1b61c86124e7a6ac338b2bbfd84"
+          }
+        },
+        {
+          "client_id": "673930513703-f29363df1msj1loe1cpqba3d1drqnuh9.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.san3a.app",
+            "certificate_hash": "6a0bab8e3f05594bd79ee307020c820c055c6d7b"
+          }
+        },
+        {
+          "client_id": "673930513703-tm1mda3em5qaiotkjiroodujij421gc1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
-          "current_key": "AIzaSyBu-LPoVV8I_wcC3GYMqXWfV2w8jL73QB4"
+          "current_key": "AIzaSyBu-LPoVV8I_wcC3GYMqXWfW2w8jL73QB4"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "673930513703-tm1mda3em5qaiotkjiroodujij421gc1.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
